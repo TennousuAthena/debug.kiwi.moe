@@ -131,15 +131,28 @@ async function captureScreenshot() {
   window.scrollTo(0, 0)
   source.classList.add('is-capturing')
   await nextTick()
+  try {
+    await document.fonts?.ready
+  } catch {
+    // ignore font readiness failures
+  }
   await new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   })
 
   // Clone at viewport origin to avoid margin:auto / transform offset bugs in html-to-image.
-  const width = source.scrollWidth
-  const height = source.scrollHeight
+  const width = Math.max(1, source.scrollWidth)
+  const height = Math.max(1, source.scrollHeight)
   const clone = source.cloneNode(true) as HTMLElement
   clone.classList.add('is-capturing', 'no-capture-host')
+  // Drop chrome / teleported UI and cross-origin images (favicons) that break html-to-image.
+  clone.querySelectorAll('.no-capture').forEach((el) => el.remove())
+  clone.querySelectorAll('img').forEach((img) => {
+    const src = img.getAttribute('src') || ''
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      img.remove()
+    }
+  })
   Object.assign(clone.style, {
     position: 'fixed',
     left: '0',
@@ -160,15 +173,22 @@ async function captureScreenshot() {
     getComputedStyle(document.documentElement).getPropertyValue('--bg0').trim() ||
     (resolved.value === 'dark' ? '#0f1714' : '#f3f7f4')
 
+  // Keep canvas under common browser dimension limits (~16384px).
+  const maxEdge = 8192
+  let ratio = Math.min(window.devicePixelRatio || 1, 2)
+  if (width * ratio > maxEdge) ratio = maxEdge / width
+  if (height * ratio > maxEdge) ratio = Math.min(ratio, maxEdge / height)
+  ratio = Math.max(0.5, ratio)
+
   try {
     const dataUrl = await toPng(clone, {
       cacheBust: true,
-      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      pixelRatio: ratio,
       backgroundColor: shotBg,
       width,
       height,
-      canvasWidth: width * Math.min(window.devicePixelRatio || 1, 2),
-      canvasHeight: height * Math.min(window.devicePixelRatio || 1, 2),
+      canvasWidth: Math.floor(width * ratio),
+      canvasHeight: Math.floor(height * ratio),
       style: {
         margin: '0',
         transform: 'none',
@@ -176,8 +196,13 @@ async function captureScreenshot() {
         top: '0',
       },
       filter: (node) => {
-        if (!(node instanceof HTMLElement)) return true
-        return !node.classList.contains('no-capture')
+        if (!(node instanceof Element)) return true
+        if (node instanceof HTMLElement && node.classList.contains('no-capture')) return false
+        if (node instanceof HTMLImageElement) {
+          const src = node.getAttribute('src') || ''
+          return src.startsWith('data:') || src.startsWith('blob:') || src === ''
+        }
+        return true
       },
     })
     const link = document.createElement('a')
@@ -186,7 +211,8 @@ async function captureScreenshot() {
     link.href = dataUrl
     link.click()
     showToast('截图已保存')
-  } catch {
+  } catch (err) {
+    console.error('screenshot failed', err)
     showToast('截图失败，请重试')
   } finally {
     clone.remove()
