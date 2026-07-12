@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
+import CapabilityStatus from './CapabilityStatus.vue'
 import {
   collectBrowserDetail,
   collectBrowserInfo,
@@ -16,6 +17,7 @@ import {
   type FingerprintInfo,
 } from '../services/fingerprint'
 import { diagnostics } from '../composables/diagnostics'
+import { capabilityLevel } from '../utils/capability'
 import type { BrowserDetailInfo, BrowserInfo } from '../types'
 import type { TipKey } from '../data/tips'
 
@@ -136,6 +138,10 @@ function displayValue(key: keyof BrowserDetailInfo): string {
   }
   return String(value)
 }
+
+function isCapabilityValue(text: string): boolean {
+  return capabilityLevel(text) != null
+}
 </script>
 
 <template>
@@ -172,35 +178,36 @@ function displayValue(key: keyof BrowserDetailInfo): string {
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="cookie">Cookie</Tip>
-        <span>{{ info.cookie ? '开启' : '关闭' }}</span>
+        <CapabilityStatus :text="info.cookie ? '开启' : '关闭'" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="javascript">Javascript</Tip>
-        <span>{{ info.javascript }}</span>
+        <CapabilityStatus :text="info.javascript" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="localStorage">localStorage</Tip>
-        <span>{{ info.localStorage ? '开启' : '关闭' }}</span>
+        <CapabilityStatus :text="info.localStorage ? '开启' : '关闭'" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="flash">Flash</Tip>
-        <span>{{ info.flash }}</span>
+        <CapabilityStatus v-if="isCapabilityValue(info.flash)" :text="info.flash" />
+        <span v-else>{{ info.flash }}</span>
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="webp">WebP</Tip>
-        <span>{{ info.webp ? '支持' : '不支持' }}</span>
+        <CapabilityStatus :text="info.webp ? '支持' : '不支持'" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="webgl">WebGL</Tip>
-        <span>{{ info.webgl }}</span>
+        <CapabilityStatus :text="info.webgl" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="webrtc">WebRTC</Tip>
-        <span>{{ info.webrtc }}</span>
+        <CapabilityStatus :text="info.webrtc" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="wasm">WASM</Tip>
-        <span>{{ info.wasm }}</span>
+        <CapabilityStatus :text="info.wasm" />
       </li>
       <li class="kv-row gpu-row">
         <Tip class="label" tip-key="gpu">GPU 名称</Tip>
@@ -219,7 +226,14 @@ function displayValue(key: keyof BrowserDetailInfo): string {
       <li v-for="row in detailRows" :key="row.key" class="kv-row detail-row">
         <Tip v-if="row.tipKey" class="label" :tip-key="row.tipKey">{{ row.label }}</Tip>
         <span v-else class="label">{{ row.label }}</span>
-        <span :class="{ ua: row.key === 'userAgent', mono: row.key === 'timestamp' || row.key === 'timestampISO' }">
+        <CapabilityStatus
+          v-if="isCapabilityValue(displayValue(row.key))"
+          :text="displayValue(row.key)"
+        />
+        <span
+          v-else
+          :class="{ ua: row.key === 'userAgent', mono: row.key === 'timestamp' || row.key === 'timestampISO' }"
+        >
           {{ displayValue(row.key) }}
         </span>
       </li>

@@ -157,7 +157,7 @@ function detectFlash(): string {
 
 function detectServiceWorker(): string {
   if (!('serviceWorker' in navigator)) return '不支持'
-  if (!window.isSecureContext) return '支持（需 HTTPS 环境）'
+  if (!window.isSecureContext) return '部分支持（需 HTTPS）'
   try {
     if (navigator.serviceWorker.controller) return '支持（已有控制页）'
     return '支持'
