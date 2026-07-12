@@ -1,18 +1,14 @@
 import type { DomainProbe } from '../types'
 
-const DOMAINS: Array<{ name: string; url: string }> = [
-  { name: '百度', url: 'https://www.baidu.com' },
-  { name: '网易', url: 'https://www.163.com' },
-  { name: '腾讯', url: 'https://www.qq.com' },
-  { name: '微博', url: 'https://weibo.com' },
-  { name: '天猫', url: 'https://www.tmall.com' },
-  { name: 'Bilibili', url: 'https://www.bilibili.com' },
-  { name: 'GitHub', url: 'https://github.com' },
-  { name: 'Telegram', url: 'https://www.telegram.org' },
-  { name: 'Google', url: 'https://www.google.com' },
-  { name: 'YouTube', url: 'https://www.youtube.com' },
-  { name: 'Twitter', url: 'https://twitter.com' },
-  { name: 'Facebook', url: 'https://www.facebook.com' },
+const DOMAINS: Array<{ name: string; url: string; region: '国内' | '国际' }> = [
+  { name: '必应', url: 'https://www.bing.com', region: '国际' },
+  { name: 'Bilibili', url: 'https://www.bilibili.com', region: '国内' },
+  { name: '微信', url: 'https://weixin.qq.com', region: '国内' },
+  { name: '淘宝', url: 'https://www.taobao.com', region: '国内' },
+  { name: 'GitHub', url: 'https://github.com', region: '国际' },
+  { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net', region: '国际' },
+  { name: 'Cloudflare', url: 'https://www.cloudflare.com', region: '国际' },
+  { name: 'YouTube', url: 'https://www.youtube.com', region: '国际' },
 ]
 
 function probeViaImage(url: string): Promise<{ ok: boolean; rtt: number }> {
@@ -30,12 +26,10 @@ function probeViaImage(url: string): Promise<{ ok: boolean; rtt: number }> {
     }
     img.onerror = () => {
       clearTimeout(timer)
-      // Favicon 404/hotlink block still implies TCP/TLS reached the host.
-      // Distinguish timeout (above) from quick error responses.
       const rtt = Math.round(performance.now() - started)
       resolve({ ok: rtt < 7500, rtt })
     }
-    img.src = `${url}/favicon.ico?_=${Date.now()}`
+    img.src = `${url.replace(/\/$/, '')}/favicon.ico?_=${Date.now()}`
   })
 }
 
@@ -54,15 +48,18 @@ async function probeViaFetch(url: string): Promise<{ ok: boolean; rtt: number }>
   }
 }
 
-async function probeDomain(item: { name: string; url: string }): Promise<DomainProbe> {
+async function probeDomain(
+  item: (typeof DOMAINS)[number],
+): Promise<DomainProbe> {
   const fetchResult = await probeViaFetch(item.url)
   if (fetchResult.ok) {
     return {
       name: item.name,
       url: item.url,
+      region: item.region,
       status: 'ok',
       rtt: fetchResult.rtt,
-      message: `连接成功 (${fetchResult.rtt} ms)`,
+      message: `${fetchResult.rtt}ms`,
     }
   }
 
@@ -71,28 +68,23 @@ async function probeDomain(item: { name: string; url: string }): Promise<DomainP
     return {
       name: item.name,
       url: item.url,
+      region: item.region,
       status: 'ok',
       rtt: imgResult.rtt,
-      message: `连接成功 (${imgResult.rtt} ms)`,
+      message: `${imgResult.rtt}ms`,
     }
   }
 
   return {
     name: item.name,
     url: item.url,
+    region: item.region,
     status: 'fail',
     rtt: imgResult.rtt,
-    message: '连接失败',
+    message: '失败',
   }
 }
 
 export async function fetchDomainProbes(): Promise<DomainProbe[]> {
-  const out: DomainProbe[] = []
-  const batchSize = 4
-  for (let i = 0; i < DOMAINS.length; i += batchSize) {
-    const chunk = DOMAINS.slice(i, i + batchSize)
-    const part = await Promise.all(chunk.map(probeDomain))
-    out.push(...part)
-  }
-  return out
+  return Promise.all(DOMAINS.map(probeDomain))
 }

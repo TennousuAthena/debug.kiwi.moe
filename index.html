@@ -12,6 +12,16 @@
       rel="stylesheet"
     />
     <title>debug.kiwi.moe · Kiwi 网络诊断与调试</title>
+    <script>
+      ;(function () {
+        try {
+          var p = localStorage.getItem('kiwi-theme') || 'system'
+          var dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          var resolved = p === 'dark' || (p !== 'light' && dark) ? 'dark' : 'light'
+          document.documentElement.setAttribute('data-theme', resolved)
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

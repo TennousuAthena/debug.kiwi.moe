@@ -7,12 +7,61 @@ export interface IpRecord {
   org?: string
 }
 
+export interface DualStackIp {
+  family: 'IPv4' | 'IPv6'
+  status: LoadState
+  ip: string | null
+  location: string
+  message: string
+}
+
+export interface IpProviderResult {
+  name: string
+  region: '国内' | '国际'
+  status: LoadState
+  ip: string | null
+  detail: string
+  rawSource?: string
+}
+
+export interface StunProbeResult {
+  host: string
+  label: string
+  status: LoadState
+  ip: string | null
+  country: string
+  countryCode: string
+  flag: string
+  geo: string
+}
+
 export interface DnsRecord {
   label: string
   resolver: string
   status: LoadState
   result: string
   detail?: string
+}
+
+/** One DNS egress / leak-test resolver IP with geolocation. */
+export interface DnsEgressRecord {
+  ip: string
+  countryCode: string
+  flag: string
+  geo: string
+  source: string
+  status: LoadState
+}
+
+/** Compact mainland / international DNS egress summary. */
+export interface DnsEgressSummary {
+  region: '内地' | '国际'
+  status: LoadState
+  ip: string | null
+  flag: string
+  geo: string
+  source: string
+  message?: string
 }
 
 export interface WarpInfo {
@@ -39,7 +88,32 @@ export interface BrowserInfo {
   webp: boolean
   webgl: string
   webrtc: string
+  wasm: string
   gpu: string
+}
+
+export interface BrowserDetailInfo extends BrowserInfo {
+  platform: string
+  vendor: string
+  language: string
+  languages: string
+  timezone: string
+  timezoneOffset: string
+  timestamp: string
+  timestampISO: string
+  screen: string
+  viewport: string
+  colorDepth: string
+  devicePixelRatio: string
+  hardwareConcurrency: string
+  deviceMemory: string
+  maxTouchPoints: string
+  online: string
+  cookieEnabled: string
+  pdfViewer: string
+  serviceWorker: string
+  connection: string
+  doNotTrack: string
 }
 
 export interface PopProbe {
@@ -54,6 +128,7 @@ export interface PopProbe {
 export interface DomainProbe {
   name: string
   url: string
+  region: '国内' | '国际'
   status: LoadState
   rtt: number | null
   message: string
