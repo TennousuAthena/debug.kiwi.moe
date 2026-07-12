@@ -4,6 +4,7 @@ import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
 import CapabilityStatus from './CapabilityStatus.vue'
+import BrandLabel from './BrandLabel.vue'
 import {
   collectBrowserDetail,
   collectBrowserInfo,
@@ -166,11 +167,11 @@ function isCapabilityValue(text: string): boolean {
     <ul v-if="info" class="kv-list browser-grid">
       <li class="kv-row">
         <Tip class="label" tip-key="os">操作系统</Tip>
-        <span>{{ info.os }}</span>
+        <BrandLabel kind="os" :label="info.os" />
       </li>
       <li class="kv-row">
         <Tip class="label" tip-key="browser">浏览器</Tip>
-        <span>{{ info.browser }}</span>
+        <BrandLabel kind="browser" :label="info.browser" />
       </li>
       <li class="kv-row ua-row">
         <Tip class="label" tip-key="ua">User-Agent</Tip>
@@ -226,8 +227,13 @@ function isCapabilityValue(text: string): boolean {
       <li v-for="row in detailRows" :key="row.key" class="kv-row detail-row">
         <Tip v-if="row.tipKey" class="label" :tip-key="row.tipKey">{{ row.label }}</Tip>
         <span v-else class="label">{{ row.label }}</span>
+        <BrandLabel
+          v-if="row.key === 'os' || row.key === 'browser'"
+          :kind="row.key"
+          :label="displayValue(row.key)"
+        />
         <CapabilityStatus
-          v-if="isCapabilityValue(displayValue(row.key))"
+          v-else-if="isCapabilityValue(displayValue(row.key))"
           :text="displayValue(row.key)"
         />
         <span

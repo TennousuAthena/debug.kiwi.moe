@@ -1129,6 +1129,25 @@ h2.tip {
   color: #d4b56a;
 }
 
+.brand-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.brand-with-icon__svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+
+.brand-with-icon__text {
+  overflow-wrap: anywhere;
+}
+
 .fp-block {
   margin-top: 1.1rem;
   padding-top: 0.95rem;
