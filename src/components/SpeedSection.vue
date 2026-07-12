@@ -2,12 +2,13 @@
 import { onMounted, ref } from 'vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
-import { runSpeedSample } from '../services/speedtest'
+import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
 import { diagnostics } from '../composables/diagnostics'
 import type { SpeedSample } from '../types'
 
 const sample = ref<SpeedSample | null>(null)
 const loading = ref(true)
+let inflight = false
 
 const externalTests = [
   { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/' },
@@ -27,14 +28,26 @@ function hideBrokenFavicon(event: Event) {
   img.hidden = true
 }
 
-async function run() {
-  loading.value = true
-  sample.value = await runSpeedSample()
-  diagnostics.speed = sample.value
-  loading.value = false
+function formatSampleSize(bytes: number): string {
+  const mib = bytes / (1024 * 1024)
+  if (Math.abs(mib - Math.round(mib)) < 0.05) return `${Math.round(mib)} MiB`
+  return `${(bytes / 1_000_000).toFixed(2)} MB`
 }
 
-onMounted(run)
+async function run(bytes = DEFAULT_BYTES) {
+  if (inflight) return
+  inflight = true
+  loading.value = true
+  try {
+    sample.value = await runSpeedSample(bytes)
+    diagnostics.speed = sample.value
+  } finally {
+    loading.value = false
+    inflight = false
+  }
+}
+
+onMounted(() => run(DEFAULT_BYTES))
 </script>
 
 <template>
@@ -48,10 +61,22 @@ onMounted(run)
         </template>
         <template v-else>测速失败</template>
       </div>
-      <p v-if="sample?.status === 'ok'" class="muted">
-        下载 {{ (sample.bytes / 1_000_000).toFixed(2) }} MB · 耗时 {{ sample.durationMs }} ms
+      <p v-if="!loading && sample?.status === 'ok'" class="muted">
+        下载 {{ formatSampleSize(sample.bytes) }} · 耗时 {{ sample.durationMs }} ms
       </p>
-      <button class="btn" type="button" :disabled="loading" @click="run">重新测速</button>
+      <div class="speed__actions">
+        <button class="btn" type="button" :disabled="loading" @click="run(DEFAULT_BYTES)">
+          重新测速
+        </button>
+        <button
+          class="btn btn--tool"
+          type="button"
+          :disabled="loading"
+          @click="run(LARGE_BYTES)"
+        >
+          测速 100MiB
+        </button>
+      </div>
       <div class="speed-links">
         <span class="speed-links__label">更多测速：</span>
         <a

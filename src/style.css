@@ -730,6 +730,13 @@ h2.tip {
   justify-items: start;
 }
 
+.speed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 .speed__meter {
   min-height: 3.4rem;
   display: flex;

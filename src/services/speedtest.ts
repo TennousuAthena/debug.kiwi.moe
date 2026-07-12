@@ -1,16 +1,38 @@
 import type { SpeedSample } from '../types'
 
+const DEFAULT_BYTES = 2_000_000
+const LARGE_BYTES = 104_857_600 // 100 MiB
+
+/** Cache-bust so browsers/CDNs don't reuse a previous download body. */
+function speedUrl(bytes: number): string {
+  const nocache = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  return `https://speed.cloudflare.com/__down?bytes=${bytes}&nocache=${nocache}`
+}
+
+function timeoutForBytes(bytes: number): number {
+  // ~2MB: 20s; 100MiB: allow slow links (e.g. ~5 Mbps ≈ 3 min)
+  if (bytes >= LARGE_BYTES) return 180_000
+  return 20_000
+}
+
 /** Measure download throughput via Cloudflare's public speed endpoint. */
-export async function runSpeedSample(bytes = 2_000_000): Promise<SpeedSample> {
-  const url = `https://speed.cloudflare.com/__down?bytes=${bytes}`
+export async function runSpeedSample(bytes = DEFAULT_BYTES): Promise<SpeedSample> {
+  const requestedBytes = bytes
+  const url = speedUrl(bytes)
   const started = performance.now()
   try {
     const res = await fetch(url, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(timeoutForBytes(bytes)),
     })
     if (!res.ok) {
-      return { mbps: null, status: 'fail', bytes: 0, durationMs: Math.round(performance.now() - started) }
+      return {
+        mbps: null,
+        status: 'fail',
+        bytes: 0,
+        requestedBytes,
+        durationMs: Math.round(performance.now() - started),
+      }
     }
     const buf = await res.arrayBuffer()
     const durationMs = performance.now() - started
@@ -19,6 +41,7 @@ export async function runSpeedSample(bytes = 2_000_000): Promise<SpeedSample> {
       mbps: Number(mbps.toFixed(2)),
       status: 'ok',
       bytes: buf.byteLength,
+      requestedBytes,
       durationMs: Math.round(durationMs),
     }
   } catch {
@@ -26,7 +49,10 @@ export async function runSpeedSample(bytes = 2_000_000): Promise<SpeedSample> {
       mbps: null,
       status: 'fail',
       bytes: 0,
+      requestedBytes,
       durationMs: Math.round(performance.now() - started),
     }
   }
 }
+
+export { DEFAULT_BYTES, LARGE_BYTES }

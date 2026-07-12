@@ -215,32 +215,64 @@ function isIPv4(ip: string): boolean {
 }
 
 function isIPv6(ip: string): boolean {
-  return ip.includes(':') && !isIPv4(ip)
+  // Public IPv6 always contains ':' and must not be plain IPv4 / IPv4-mapped junk we treat as v4.
+  if (!ip.includes(':') || isIPv4(ip)) return false
+  // Reject IPv4-mapped IPv6 (::ffff:a.b.c.d) — that is not usable public IPv6 for our panel.
+  if (/^::ffff:\d{1,3}(?:\.\d{1,3}){3}$/i.test(ip)) return false
+  // Basic shape check: hex groups and optional compressed '::'
+  return /^[0-9a-f:]+$/i.test(ip) && (ip.match(/:/g)?.length ?? 0) >= 2
 }
 
-async function fetchPlainIp(urls: string[]): Promise<string | null> {
-  for (const url of urls) {
-    try {
-      const text = (await fetchText(url)).trim()
-      const ip = text.replace(/^"|"$/g, '')
-      if (ip) return ip
-    } catch {
-      // try next
-    }
+function extractIpCandidate(text: string): string | null {
+  const cleaned = text.trim().replace(/^"|"$/g, '')
+  if (!cleaned) return null
+  // Plain body is just the IP
+  if (isIPv4(cleaned) || isIPv6(cleaned)) return cleaned
+  // Cloudflare trace / key=value
+  if (cleaned.includes('ip=')) {
+    const trace = parseCfTrace(cleaned)
+    if (trace.ip && (isIPv4(trace.ip) || isIPv6(trace.ip))) return trace.ip
+  }
+  // JSON {"ip":"..."}
+  try {
+    const data = JSON.parse(cleaned) as { ip?: string }
+    if (data.ip && (isIPv4(data.ip) || isIPv6(data.ip))) return data.ip
+  } catch {
+    // ignore
   }
   return null
 }
 
-async function fetchJsonIp(urls: string[]): Promise<string | null> {
-  for (const url of urls) {
-    try {
-      const data = await fetchJson<{ ip?: string }>(url)
-      if (data.ip) return data.ip
-    } catch {
-      // try next
-    }
+async function fetchIpFromUrl(url: string, timeoutMs = 7000): Promise<string> {
+  const res = await fetch(url, {
+    cache: 'no-store',
+    mode: 'cors',
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const text = await res.text()
+  const ip = extractIpCandidate(text)
+  if (!ip) throw new Error('no ip in response')
+  return ip
+}
+
+/** Race several endpoints; first valid IP matching `validate` wins. */
+async function raceIp(
+  urls: string[],
+  validate: (ip: string) => boolean,
+  timeoutMs = 7000,
+): Promise<string | null> {
+  if (!urls.length) return null
+  const probes = urls.map(async (url) => {
+    const ip = await fetchIpFromUrl(url, timeoutMs)
+    if (!validate(ip)) throw new Error('family mismatch')
+    return ip
+  })
+  try {
+    return await Promise.any(probes)
+  } catch {
+    return null
   }
-  return null
 }
 
 async function lookupGeoForIp(ip: string): Promise<string> {
@@ -280,30 +312,32 @@ async function lookupGeoForIp(ip: string): Promise<string> {
   return '未知位置'
 }
 
+const IPV4_ENDPOINTS = [
+  'https://api4.ipify.org?format=json',
+  'https://api.ipify.org?format=json',
+  'https://ipv4.icanhazip.com',
+  'https://v4.ident.me',
+  'https://4.ipw.cn',
+]
+
+const IPV6_ENDPOINTS = [
+  // IPv6-only (or IPv6-preferred) public probes — raced in parallel
+  'https://api6.ipify.org?format=json',
+  'https://api6.ipify.org',
+  'https://ipv6.icanhazip.com',
+  'https://v6.ident.me',
+  'https://ipv6.ident.me',
+  'https://6.ipw.cn',
+  'https://api-ipv6.ip.sb/ip',
+  // Force IPv6 via literal address (Cloudflare DNS anycast)
+  'https://[2606:4700:4700::1111]/cdn-cgi/trace',
+]
+
 /** Compact dual-stack summary for the main IP panel. */
 export async function fetchDualStackIp(): Promise<DualStackIp[]> {
   const [v4raw, v6raw] = await Promise.all([
-    (async () => {
-      const fromJson = await fetchJsonIp([
-        'https://api.ipify.org?format=json',
-        'https://api4.ipify.org?format=json',
-      ])
-      if (fromJson && isIPv4(fromJson)) return fromJson
-      const fromText = await fetchPlainIp([
-        'https://ipv4.icanhazip.com',
-        'https://v4.ident.me',
-      ])
-      return fromText && isIPv4(fromText) ? fromText : null
-    })(),
-    (async () => {
-      const fromJson = await fetchJsonIp(['https://api6.ipify.org?format=json'])
-      if (fromJson && isIPv6(fromJson)) return fromJson
-      const fromText = await fetchPlainIp([
-        'https://ipv6.icanhazip.com',
-        'https://v6.ident.me',
-      ])
-      return fromText && isIPv6(fromText) ? fromText : null
-    })(),
+    raceIp(IPV4_ENDPOINTS, isIPv4, 8000),
+    raceIp(IPV6_ENDPOINTS, isIPv6, 8000),
   ])
 
   const [v4geo, v6geo] = await Promise.all([

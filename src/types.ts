@@ -137,6 +137,9 @@ export interface DomainProbe {
 export interface SpeedSample {
   mbps: number | null
   status: LoadState
+  /** Actual bytes received. */
   bytes: number
+  /** Requested sample size (e.g. 2e6 or 104857600). */
+  requestedBytes?: number
   durationMs: number
 }

@@ -131,12 +131,29 @@ export function formatDiagnosticsReport(): string {
 
   lines.push('', '## 网络速度测试')
   if (diagnostics.speed?.status === 'ok') {
+    const requested = diagnostics.speed.requestedBytes
+    const sampleLabel = requested
+      ? `${(diagnostics.speed.bytes / (1024 * 1024)).toFixed(2)} MiB（请求 ${
+          requested >= 1024 * 1024
+            ? `${Math.round(requested / (1024 * 1024))} MiB`
+            : `${requested} B`
+        }）`
+      : `${(diagnostics.speed.bytes / 1_000_000).toFixed(2)} MB`
     lines.push(
       `- 下载速度\t${diagnostics.speed.mbps} Mbps`,
-      `- 样本量\t${(diagnostics.speed.bytes / 1_000_000).toFixed(2)} MB / ${diagnostics.speed.durationMs} ms`,
+      `- 样本量\t${sampleLabel} / ${diagnostics.speed.durationMs} ms`,
     )
   } else if (diagnostics.speed?.status === 'fail') {
-    lines.push('- 测速失败')
+    const requested = diagnostics.speed.requestedBytes
+    const sizeNote =
+      requested != null
+        ? `（样本量 ${
+            requested >= 1024 * 1024
+              ? `${Math.round(requested / (1024 * 1024))} MiB`
+              : `${requested} B`
+          }）`
+        : ''
+    lines.push(`- 测速失败${sizeNote}`)
   } else {
     lines.push('- 暂无数据')
   }

@@ -1,111 +1,52 @@
+import { UAParser } from 'ua-parser-js'
 import type { BrowserDetailInfo, BrowserInfo } from '../types'
 
-function detectOS(ua: string): string {
-  if (/Windows NT 10/.test(ua)) return 'Windows 10/11'
-  if (/Windows NT 6\.3/.test(ua)) return 'Windows 8.1'
-  if (/Windows NT 6\.1/.test(ua)) return 'Windows 7'
-  if (/Macintosh|Mac OS X/.test(ua)) {
-    const m = ua.match(/Mac OS X ([\d_]+)/)
-    if (m) return `macOS ${m[1].replace(/_/g, '.')}`
-    return 'macOS'
-  }
-  {
-    const m = ua.match(/Android ([\d.]+)/)
-    if (m) return `Android ${m[1]}`
-  }
-  if (/iPhone|iPad/.test(ua)) {
-    const m = ua.match(/OS ([\d_]+)/)
-    return m ? `iOS ${m[1].replace(/_/g, '.')}` : 'iOS'
-  }
-  if (/Linux/.test(ua)) return 'Linux'
-  return 'Unknown'
+function formatNameVersion(name?: string, version?: string): string {
+  if (!name) return 'Unknown'
+  return version ? `${name} ${version}` : name
 }
 
-function chromeMajor(ua: string): string | null {
-  const m = ua.match(/Chrome\/([\d.]+)/) || ua.match(/CriOS\/([\d.]+)/)
-  return m ? m[1].split('.')[0] : null
-}
-
-function brandMajor(
-  brands: Array<{ brand: string; version: string }>,
-  name: string,
-): string | null {
-  const hit = brands.find((b) => b.brand.toLowerCase() === name.toLowerCase())
-  return hit ? hit.version.split('.')[0] : null
-}
-
-/** Detect browser variants (Brave/Edge/Opera/…) beyond plain Chrome UA. */
-async function detectBrowser(ua: string): Promise<string> {
+/**
+ * Brave's UA looks like Chrome; prefer navigator.brave when the parser
+ * (including Client Hints) still reports Chrome/Chromium.
+ */
+async function applyBraveOverride(
+  name: string | undefined,
+  major: string | undefined,
+): Promise<{ name: string; major?: string }> {
   const nav = navigator as Navigator & {
     brave?: { isBrave?: () => Promise<boolean> }
-    userAgentData?: { brands?: Array<{ brand: string; version: string }> }
   }
 
-  // 1) User-Agent Client Hints brands (Brave, Edge, etc.)
-  const brands = nav.userAgentData?.brands
-  if (brands?.length) {
-    const preferred = [
-      'Brave',
-      'Microsoft Edge',
-      'Opera',
-      'Vivaldi',
-      'Arc',
-      'Google Chrome',
-      'Chromium',
-    ]
-    for (const name of preferred) {
-      const ver = brandMajor(brands, name)
-      if (!ver) continue
-      if (name === 'Microsoft Edge') return `Edge ${ver}`
-      if (name === 'Google Chrome') return `Chrome ${ver}`
-      return `${name} ${ver}`
-    }
-  }
+  const asBrave = (): { name: string; major?: string } => ({
+    name: 'Brave',
+    major: major || undefined,
+  })
 
-  // 2) Brave official JS API (UA looks like Chrome)
   if (typeof nav.brave?.isBrave === 'function') {
     try {
-      if (await nav.brave.isBrave()) {
-        const ver = chromeMajor(ua)
-        return ver ? `Brave ${ver}` : 'Brave'
-      }
+      if (await nav.brave.isBrave()) return asBrave()
     } catch {
-      // continue
+      // fall through to parser result
     }
   } else if (nav.brave) {
-    const ver = chromeMajor(ua)
-    return ver ? `Brave ${ver}` : 'Brave'
+    return asBrave()
   }
 
-  // 3) Classic UA tokens (order matters: variants before Chrome)
-  let m: RegExpMatchArray | null
-  if ((m = ua.match(/Edg(?:A|iOS)?\/([\d.]+)/))) return `Edge ${m[1].split('.')[0]}`
-  if ((m = ua.match(/OPR\/([\d.]+)/)) || (m = ua.match(/Opera\/([\d.]+)/))) {
-    return `Opera ${m[1].split('.')[0]}`
-  }
-  if ((m = ua.match(/Vivaldi\/([\d.]+)/))) return `Vivaldi ${m[1].split('.')[0]}`
-  if (/Arc\//.test(ua) || /\bArc\b/.test(ua)) {
-    const ver = chromeMajor(ua)
-    return ver ? `Arc ${ver}` : 'Arc'
-  }
-  if ((m = ua.match(/YaBrowser\/([\d.]+)/))) return `Yandex ${m[1].split('.')[0]}`
-  if ((m = ua.match(/SamsungBrowser\/([\d.]+)/))) return `Samsung Internet ${m[1].split('.')[0]}`
-  if ((m = ua.match(/QQBrowser\/([\d.]+)/))) return `QQ Browser ${m[1].split('.')[0]}`
-  if ((m = ua.match(/UCBrowser\/([\d.]+)/))) return `UC Browser ${m[1].split('.')[0]}`
-  if ((m = ua.match(/SogouMobileBrowser\/([\d.]+)/)) || (m = ua.match(/SE 2\.X MetaSr/))) {
-    return m?.[1] ? `Sogou ${m[1].split('.')[0]}` : 'Sogou'
-  }
-  if ((m = ua.match(/MicroMessenger\/([\d.]+)/))) return `WeChat ${m[1].split('.')[0]}`
-  if ((m = ua.match(/Firefox\/([\d.]+)/)) || (m = ua.match(/FxiOS\/([\d.]+)/))) {
-    return `Firefox ${m[1].split('.')[0]}`
-  }
-  if ((m = ua.match(/Chrome\/([\d.]+)/)) || (m = ua.match(/CriOS\/([\d.]+)/))) {
-    return `Chrome ${m[1].split('.')[0]}`
-  }
-  if ((m = ua.match(/Version\/([\d.]+).*Safari/)) || (m = ua.match(/Safari\/([\d.]+)/))) {
-    return `Safari ${m[1].split('.')[0]}`
-  }
-  return 'Unknown'
+  return { name: name || 'Unknown', major }
+}
+
+/** OS + browser labels via ua-parser-js (UA + Client Hints when available). */
+async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
+  const parser = new UAParser(navigator.userAgent)
+  // withClientHints() is sync without CH support; Promise when Chromium CH is available
+  const result = await Promise.resolve(parser.getResult().withClientHints())
+
+  const os = formatNameVersion(result.os.name, result.os.version)
+  const brave = await applyBraveOverride(result.browser.name, result.browser.major)
+  const browser = formatNameVersion(brave.name, brave.major)
+
+  return { os, browser }
 }
 
 function detectWebP(): boolean {
@@ -257,9 +198,10 @@ export function formatIsoTimestamp(date = new Date()): string {
 
 export async function collectBrowserInfo(): Promise<BrowserInfo> {
   const ua = navigator.userAgent
+  const { os, browser } = await detectOsAndBrowser()
   return {
-    os: detectOS(ua),
-    browser: await detectBrowser(ua),
+    os,
+    browser,
     userAgent: ua,
     cookie: navigator.cookieEnabled,
     javascript: '开启 (1.5)',
