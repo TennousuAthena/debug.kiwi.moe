@@ -49,13 +49,21 @@ async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
   return { os, browser }
 }
 
-function detectWebP(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    return canvas.toDataURL('image/webp').startsWith('data:image/webp')
-  } catch {
-    return false
-  }
+/**
+ * Detect WebP decode support via a 1×1 lossy WebP data URL.
+ * Canvas toDataURL('image/webp') is unreliable on Safari (often returns PNG / empty).
+ */
+function detectWebP(): Promise<boolean> {
+  // 1×1 lossy WebP (RIFF/WEBP VP8)
+  const dataUrl =
+    'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'
+
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img.width > 0 && img.height > 0)
+    img.onerror = () => resolve(false)
+    img.src = dataUrl
+  })
 }
 
 function detectLocalStorage(): boolean {
@@ -152,7 +160,23 @@ function detectFlash(): string {
     const m = flash.description.match(/([\d.]+)/)
     return m ? m[1] : '已检测到'
   }
-  return '未安装'
+  return '不支持'
+}
+
+/**
+ * Safe ActiveX feature detection — never constructs ActiveXObject
+ * (construction can throw or prompt in legacy IE).
+ */
+function detectActiveX(): string {
+  try {
+    const w = window as Window & { ActiveXObject?: unknown }
+    if (typeof w.ActiveXObject !== 'undefined') return '支持'
+    if ('ActiveXObject' in window) return '支持'
+    // Modern Chromium / Safari / Firefox cannot host ActiveX
+    return '不支持'
+  } catch {
+    return '未知'
+  }
 }
 
 function detectServiceWorker(): string {
@@ -198,7 +222,7 @@ export function formatIsoTimestamp(date = new Date()): string {
 
 export async function collectBrowserInfo(): Promise<BrowserInfo> {
   const ua = navigator.userAgent
-  const { os, browser } = await detectOsAndBrowser()
+  const [{ os, browser }, webp] = await Promise.all([detectOsAndBrowser(), detectWebP()])
   return {
     os,
     browser,
@@ -206,11 +230,11 @@ export async function collectBrowserInfo(): Promise<BrowserInfo> {
     cookie: navigator.cookieEnabled,
     javascript: '开启 (1.5)',
     localStorage: detectLocalStorage(),
-    flash: detectFlash(),
-    webp: detectWebP(),
+    webp,
     webgl: detectWebGL(),
     webrtc: detectWebRTC(),
     wasm: detectWasm(),
+    serviceWorker: detectServiceWorker(),
     gpu: detectGpu(),
   }
 }
@@ -253,7 +277,8 @@ export async function collectBrowserDetail(): Promise<BrowserDetailInfo> {
     online: navigator.onLine ? '在线' : '离线',
     cookieEnabled: navigator.cookieEnabled ? '开启' : '关闭',
     pdfViewer: pdf,
-    serviceWorker: detectServiceWorker(),
+    flash: detectFlash(),
+    activeX: detectActiveX(),
     connection: detectConnection(),
     doNotTrack: navigator.doNotTrack || '未设置',
   }

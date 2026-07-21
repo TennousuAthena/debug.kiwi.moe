@@ -127,12 +127,94 @@ async function collectBrowserLeaks(): Promise<DnsEgressRecord[]> {
   return [...found.values()]
 }
 
-type NeteasePayload = {
+type NeteaseBootstrap = {
   ok?: boolean
-  dns?: string
-  geo?: string
-  isp?: string
+  probe?: string
   error?: string
+}
+
+type NeteaseInfo = {
+  dns: string
+  geo: string
+  isp: string
+  province: string
+  city: string
+  clientIp: string
+}
+
+/**
+ * Load NetEase info.js in a sandboxed iframe so:
+ * 1) the visitor's recursive resolver queries the only-* hostname (true DNS egress)
+ * 2) GBK charset is honored by the browser (no Worker UTF-8 mojibake)
+ */
+function loadNeteaseInfoJs(probeBase: string): Promise<NeteaseInfo | null> {
+  const base = probeBase.replace(/\/?$/, '/')
+  const infoUrl = `${base}info.js`
+
+  return new Promise((resolve) => {
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.tabIndex = -1
+    iframe.style.cssText =
+      'position:absolute;width:0;height:0;border:0;clip:rect(0,0,0,0);overflow:hidden'
+
+    let settled = false
+    const finish = (value: NeteaseInfo | null) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      iframe.remove()
+      resolve(value)
+    }
+
+    const timer = window.setTimeout(() => finish(null), 10000)
+
+    try {
+      document.body.appendChild(iframe)
+      const doc = iframe.contentDocument
+      const win = iframe.contentWindow
+      if (!doc || !win) {
+        finish(null)
+        return
+      }
+
+      doc.open()
+      doc.write('<!doctype html><html><head></head><body></body></html>')
+      doc.close()
+
+      const script = doc.createElement('script')
+      script.charset = 'gbk'
+      script.src = infoUrl
+      script.onload = () => {
+        try {
+          const w = win as Window & Record<string, unknown>
+          const dns = String(w.dns || '').trim()
+          if (!dns) {
+            finish(null)
+            return
+          }
+          const province = String(w.dns_province || '').trim()
+          const city = String(w.dns_city || '').trim()
+          const isp = String(w.dns_isp || '').trim()
+          finish({
+            dns,
+            province,
+            city,
+            isp,
+            geo: [province, city, isp].filter(Boolean).join(' ') || '未知位置',
+            clientIp: String(w.ip || '').trim(),
+          })
+        } catch {
+          finish(null)
+        }
+      }
+      script.onerror = () => finish(null)
+      doc.head.appendChild(script)
+    } catch {
+      finish(null)
+    }
+  })
 }
 
 async function collectNetease(): Promise<{
@@ -144,8 +226,13 @@ async function collectNetease(): Promise<{
       cache: 'no-store',
       signal: AbortSignal.timeout(12000),
     })
-    const data = (await res.json()) as NeteasePayload
-    if (!res.ok || !data.ok || !data.dns) {
+    const boot = (await res.json()) as NeteaseBootstrap
+    if (!res.ok || !boot.ok || !boot.probe) {
+      return { netease: null, neteaseIpApi: null }
+    }
+
+    const data = await loadNeteaseInfoJs(boot.probe)
+    if (!data?.dns) {
       return { netease: null, neteaseIpApi: null }
     }
 
@@ -310,10 +397,42 @@ export async function fetchDnsEgress(): Promise<DnsEgressRecord[]> {
   return rows
 }
 
+/** Mainland China egress — country code first, then Chinese geo/ISP hints. */
+function isMainlandEgress(row: DnsEgressRecord): boolean {
+  const cc = (row.countryCode || '').toUpperCase()
+  if (cc === 'CN') return true
+  if (cc && cc !== 'CN') return false
+  return /中国|电信|联通|移动|广电|铁通|鹏博士|长城宽带|北京|上海|广东|浙江|江苏|四川|湖北|河南|河北|福建|山东|湖南|安徽|辽宁|陕西|深圳|广州|杭州|成都|重庆|武汉|南京|天津|苏州|青岛|东莞|宁波|厦门|福州|济南|合肥|郑州|长沙|沈阳|大连|西安|昆明|南昌|贵阳|南宁|海口|石家庄|太原|哈尔滨|长春|呼和浩特|乌鲁木齐|拉萨|银川|西宁|兰州/.test(
+    row.geo || '',
+  )
+}
+
 /** Pick one mainland + one international row for the compact panel. */
 export function summarizeDnsEgress(rows: DnsEgressRecord[]): DnsEgressSummary[] {
-  const domestic = rows.find((r) => r.status === 'ok' && r.source.startsWith('国内'))
-  const intl = rows.find((r) => r.status === 'ok' && r.source.startsWith('国际'))
+  const ok = rows.filter((r) => r.status === 'ok' && r.ip)
+
+  // Prefer detector source, but correct the common Worker-DNS swap: a「国内」row
+  // that is clearly overseas while an「国际」row is clearly CN.
+  let domestic =
+    ok.find((r) => r.source.startsWith('国内') && isMainlandEgress(r)) ||
+    ok.find((r) => r.source.startsWith('国内'))
+  let intl =
+    ok.find((r) => r.source.startsWith('国际') && !isMainlandEgress(r)) ||
+    ok.find((r) => r.source.startsWith('国际'))
+
+  if (domestic && intl && !isMainlandEgress(domestic) && isMainlandEgress(intl)) {
+    const swapped = domestic
+    domestic = intl
+    intl = swapped
+  }
+
+  // If only international detectors returned a CN resolver, surface it as 内地.
+  if (!domestic) {
+    domestic = ok.find((r) => isMainlandEgress(r))
+    if (domestic && intl?.ip === domestic.ip) {
+      intl = ok.find((r) => r.ip !== domestic!.ip && !isMainlandEgress(r)) || intl
+    }
+  }
 
   const toSummary = (
     region: '内地' | '国际',

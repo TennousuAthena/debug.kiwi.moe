@@ -18,6 +18,7 @@ import {
   type FingerprintInfo,
 } from '../services/fingerprint'
 import { diagnostics } from '../composables/diagnostics'
+import { MODAL_HASH, useHashModal } from '../composables/hashModal'
 import { capabilityLevel } from '../utils/capability'
 import type { BrowserDetailInfo, BrowserInfo } from '../types'
 import type { TipKey } from '../data/tips'
@@ -27,7 +28,7 @@ const detail = ref<BrowserDetailInfo | null>(null)
 const fingerprint = ref<FingerprintInfo | null>(null)
 const fingerprintError = ref('')
 const fingerprintLoading = ref(false)
-const showDetail = ref(false)
+const { open: showDetail, openModal, closeModal } = useHashModal(MODAL_HASH.browser)
 const entropyOpen = ref(false)
 let clockTimer: number | null = null
 
@@ -56,6 +57,7 @@ const detailRows: Array<{ label: string; key: keyof BrowserDetailInfo; tipKey?: 
   { label: 'Javascript', key: 'javascript', tipKey: 'javascript' },
   { label: 'localStorage', key: 'localStorage', tipKey: 'localStorage' },
   { label: 'Flash', key: 'flash', tipKey: 'flash' },
+  { label: 'ActiveX', key: 'activeX', tipKey: 'activeX' },
   { label: 'WebP', key: 'webp', tipKey: 'webp' },
   { label: 'WebGL', key: 'webgl', tipKey: 'webgl' },
   { label: 'WebRTC', key: 'webrtc', tipKey: 'webrtc' },
@@ -107,16 +109,19 @@ onMounted(async () => {
 onUnmounted(stopClock)
 
 watch(showDetail, (open) => {
-  if (open) startClock()
-  else stopClock()
-})
+  if (open) {
+    void loadDetail()
+    startClock()
+  } else {
+    stopClock()
+  }
+}, { immediate: true })
 
-async function openDetail() {
-  detail.value = await collectBrowserDetail()
-  showDetail.value = true
+async function loadDetail() {
   entropyOpen.value = false
   fingerprintError.value = ''
   fingerprintLoading.value = true
+  detail.value = await collectBrowserDetail()
   try {
     fingerprint.value = await collectFingerprint()
     diagnostics.visitorId = fingerprint.value.visitorId
@@ -127,6 +132,10 @@ async function openDetail() {
   } finally {
     fingerprintLoading.value = false
   }
+}
+
+function openDetail() {
+  openModal()
 }
 
 function displayValue(key: keyof BrowserDetailInfo): string {
@@ -190,11 +199,6 @@ function isCapabilityValue(text: string): boolean {
         <CapabilityStatus :text="info.localStorage ? '开启' : '关闭'" />
       </li>
       <li class="kv-row">
-        <Tip class="label" tip-key="flash">Flash</Tip>
-        <CapabilityStatus v-if="isCapabilityValue(info.flash)" :text="info.flash" />
-        <span v-else>{{ info.flash }}</span>
-      </li>
-      <li class="kv-row">
         <Tip class="label" tip-key="webp">WebP</Tip>
         <CapabilityStatus :text="info.webp ? '支持' : '不支持'" />
       </li>
@@ -210,6 +214,10 @@ function isCapabilityValue(text: string): boolean {
         <Tip class="label" tip-key="wasm">WASM</Tip>
         <CapabilityStatus :text="info.wasm" />
       </li>
+      <li class="kv-row">
+        <Tip class="label" tip-key="serviceWorker">Service Worker</Tip>
+        <CapabilityStatus :text="info.serviceWorker" />
+      </li>
       <li class="kv-row gpu-row">
         <Tip class="label" tip-key="gpu">GPU 名称</Tip>
         <span>{{ info.gpu }}</span>
@@ -221,7 +229,7 @@ function isCapabilityValue(text: string): boolean {
     :open="showDetail"
     title="浏览器详细信息"
     wide
-    @close="showDetail = false"
+    @close="closeModal"
   >
     <ul v-if="detail" class="kv-list detail-list">
       <li v-for="row in detailRows" :key="row.key" class="kv-row detail-row">

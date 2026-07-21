@@ -72,11 +72,11 @@ export function formatDiagnosticsReport(): string {
       `- Cookie\t${b.cookie ? '开启' : '关闭'}`,
       `- Javascript\t${b.javascript}`,
       `- localStorage\t${b.localStorage ? '开启' : '关闭'}`,
-      `- Flash\t${b.flash}`,
       `- WebP\t${b.webp ? '支持' : '不支持'}`,
       `- WebGL\t${b.webgl}`,
       `- WebRTC\t${b.webrtc}`,
       `- WASM\t${b.wasm}`,
+      `- Service Worker\t${b.serviceWorker}`,
       `- GPU 名称\t${b.gpu}`,
     )
     if (diagnostics.visitorId) {

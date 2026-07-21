@@ -5,6 +5,7 @@ import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
 import { fetchDnsEgress, summarizeDnsEgress } from '../services/dns'
 import { diagnostics } from '../composables/diagnostics'
+import { MODAL_HASH, useHashModal } from '../composables/hashModal'
 import type { DnsEgressRecord, DnsEgressSummary } from '../types'
 
 type SourceTokenKind = 'cn' | 'intl' | 'service'
@@ -43,7 +44,7 @@ function parseDnsSource(source: string): SourceToken[] {
 const rows = ref<DnsEgressRecord[]>([])
 const summary = ref<DnsEgressSummary[]>([])
 const loading = ref(true)
-const showDetail = ref(false)
+const { open: showDetail, openModal, closeModal } = useHashModal(MODAL_HASH.dns)
 
 const hasAny = computed(() => rows.value.some((r) => r.status === 'ok'))
 
@@ -71,7 +72,7 @@ watch(
         type="button"
         title="更多 DNS 出口信息"
         aria-label="更多 DNS 出口信息"
-        @click="showDetail = true"
+        @click="openModal"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -130,7 +131,7 @@ watch(
     :open="showDetail"
     title="DNS 出口详细信息"
     wide
-    @close="showDetail = false"
+    @close="closeModal"
   >
     <p v-if="loading" class="muted">检测中…</p>
     <p v-else-if="!hasAny" class="fail-text">未检测到 DNS 出口信息</p>

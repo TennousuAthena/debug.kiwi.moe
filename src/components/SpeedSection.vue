@@ -4,23 +4,29 @@ import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
 import { diagnostics } from '../composables/diagnostics'
+import { faviconUrl } from '../utils/favicon'
 import type { SpeedSample } from '../types'
 
 const sample = ref<SpeedSample | null>(null)
 const loading = ref(true)
 let inflight = false
 
-const externalTests = [
+const externalTests: Array<{ name: string; href: string; icon?: string }> = [
   { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/' },
   { name: 'fast.com', href: 'https://fast.com/' },
   { name: 'Speedtest.net', href: 'https://www.speedtest.net/' },
   { name: 'Speedtest.cn', href: 'https://www.speedtest.cn/' },
   { name: 'Google Fiber', href: 'https://fiber.google.com/speedtest/' },
   { name: '中科大测速', href: 'https://test.ustc.edu.cn/' },
+  {
+    name: '花瓣测速',
+    href: 'https://hoas.drcn.agconnect.link/892ab8e8f7f7a8c8e78950e5bff56328a1942e2c2d2e567a77bcc6e5b9ce145d',
+    icon: 'https://contentcenter-drcn.dbankcdn.cn/img/pub_1/ScenarizedDist_Resource_100_1/80/v3/F5FRJ1uvRxaFhKhDyrjJ-g/9Ix05GrWTwaT0iQ2SGBkzw.webp/source.png',
+  },
 ]
 
-function faviconUrl(href: string) {
-  return `https://www.google.com/s2/favicons?domain=${new URL(href).hostname}&sz=32`
+function linkIcon(item: { href: string; icon?: string }) {
+  return item.icon || faviconUrl(item.href)
 }
 
 function hideBrokenFavicon(event: Event) {
@@ -89,7 +95,7 @@ onMounted(() => run(DEFAULT_BYTES))
         >
           <img
             class="speed-links__icon"
-            :src="faviconUrl(item.href)"
+            :src="linkIcon(item)"
             alt=""
             width="14"
             height="14"

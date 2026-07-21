@@ -84,11 +84,11 @@ export interface BrowserInfo {
   cookie: boolean
   javascript: string
   localStorage: boolean
-  flash: string
   webp: boolean
   webgl: string
   webrtc: string
   wasm: string
+  serviceWorker: string
   gpu: string
 }
 
@@ -111,7 +111,8 @@ export interface BrowserDetailInfo extends BrowserInfo {
   online: string
   cookieEnabled: string
   pdfViewer: string
-  serviceWorker: string
+  flash: string
+  activeX: string
   connection: string
   doNotTrack: string
 }

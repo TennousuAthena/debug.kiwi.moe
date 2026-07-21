@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
 import { fetchDualStackIp, fetchIpProviders } from '../services/ip'
 import { fetchStunProbes } from '../services/webrtc-ip'
 import { diagnostics } from '../composables/diagnostics'
+import { MODAL_HASH, useHashModal } from '../composables/hashModal'
 import type { DualStackIp, IpProviderResult, StunProbeResult } from '../types'
 
 const dual = ref<DualStackIp[]>([])
@@ -15,7 +16,7 @@ const loading = ref(true)
 const detailLoading = ref(false)
 const stunLoading = ref(false)
 const error = ref('')
-const showDetail = ref(false)
+const { open: showDetail, openModal, closeModal } = useHashModal(MODAL_HASH.ip)
 let detailLoaded = false
 
 onMounted(async () => {
@@ -30,8 +31,7 @@ onMounted(async () => {
   }
 })
 
-async function openDetail() {
-  showDetail.value = true
+async function loadDetail() {
   if (detailLoaded) return
   detailLoaded = true
   detailLoading.value = true
@@ -49,6 +49,14 @@ async function openDetail() {
     stunLoading.value = false
   }
 }
+
+function openDetail() {
+  openModal()
+}
+
+watch(showDetail, (open) => {
+  if (open) void loadDetail()
+}, { immediate: true })
 </script>
 
 <template>
@@ -118,7 +126,7 @@ async function openDetail() {
     :open="showDetail"
     title="IP 详细信息"
     wide
-    @close="showDetail = false"
+    @close="closeModal"
   >
     <section class="detail-block">
       <h4>多源 HTTP 查询</h4>
@@ -151,7 +159,7 @@ async function openDetail() {
         <Tip tip-key="webrtcIp">WebRTC (UDP) IP 查询</Tip>
       </h4>
       <div class="stun-table-wrap">
-        <table class="stun-table">
+        <table class="stun-table dns-detail-table">
           <thead>
             <tr>
               <th>STUN Server</th>

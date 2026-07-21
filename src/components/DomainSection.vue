@@ -4,6 +4,7 @@ import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchDomainProbes } from '../services/connectivity'
 import { diagnostics } from '../composables/diagnostics'
+import { faviconUrl } from '../utils/favicon'
 import type { DomainProbe } from '../types'
 
 const rows = ref<DomainProbe[]>([])
@@ -28,10 +29,6 @@ function rttColor(row: DomainProbe): string {
   if (ms >= 10000) return `rgb(${RTT_BAD.join(', ')})`
   if (ms <= 1000) return lerpRgb(RTT_OK, RTT_MID, ms / 1000)
   return lerpRgb(RTT_MID, RTT_BAD, (ms - 1000) / 9000)
-}
-
-function faviconUrl(url: string) {
-  return `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=32`
 }
 
 function hideBrokenFavicon(event: Event) {

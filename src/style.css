@@ -504,6 +504,77 @@ h2.tip {
   gap: 0.28rem;
 }
 
+/* Narrow modal: stack detail rows so IPs / badges are not crushed (DNS + WebRTC STUN). */
+@media (max-width: 720px) {
+  .dns-detail-table {
+    display: block;
+  }
+
+  .dns-detail-table thead {
+    display: none;
+  }
+
+  .dns-detail-table tbody,
+  .dns-detail-table tr,
+  .dns-detail-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .dns-detail-table tr {
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .dns-detail-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .dns-detail-table td {
+    padding: 0.15rem 0;
+    border-bottom: none;
+    min-width: 0;
+  }
+
+  .dns-detail-table td:first-child {
+    margin-bottom: 0.2rem;
+  }
+
+  .dns-detail-table td:last-child {
+    margin-top: 0.35rem;
+  }
+
+  .dns-detail-table .ip {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .dns-detail-table .stun-host {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .dns-detail-table .stun-country {
+    white-space: normal;
+  }
+
+  .dns-detail-table .source-badges {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .dns-detail-table .source-badge {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    max-width: none;
+  }
+}
+
 .ua-row {
   grid-template-columns: 96px 1fr;
 }
@@ -651,7 +722,7 @@ h2.tip {
   color: var(--ink);
   background: var(--source-bg);
   border: 1px solid var(--source-border);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .source-badge--cn {
