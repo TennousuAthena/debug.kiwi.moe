@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#E7F0EA"/>
-  <path d="M18 38c6-14 22-18 28-8 2 4 1 10-3 14-7 7-19 5-25-6z" fill="#1F8F5F"/>
-  <circle cx="40" cy="26" r="4" fill="#C47B1A"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2e7d5b"/><circle cx="32" cy="32" r="22" fill="#ffffff"/><circle cx="32" cy="32" r="6.5" fill="#2e7d5b"/><ellipse cx="44.47" cy="37.17" rx="1.9" ry="3.4" transform="rotate(112.5 44.47 37.17)" fill="#2e7d5b"/><ellipse cx="37.17" cy="44.47" rx="1.9" ry="3.4" transform="rotate(157.5 37.17 44.47)" fill="#2e7d5b"/><ellipse cx="26.83" cy="44.47" rx="1.9" ry="3.4" transform="rotate(202.5 26.83 44.47)" fill="#2e7d5b"/><ellipse cx="19.53" cy="37.17" rx="1.9" ry="3.4" transform="rotate(247.5 19.53 37.17)" fill="#2e7d5b"/><ellipse cx="19.53" cy="26.83" rx="1.9" ry="3.4" transform="rotate(292.5 19.53 26.83)" fill="#2e7d5b"/><ellipse cx="26.83" cy="19.53" rx="1.9" ry="3.4" transform="rotate(337.5 26.83 19.53)" fill="#2e7d5b"/><ellipse cx="37.17" cy="19.53" rx="1.9" ry="3.4" transform="rotate(382.5 37.17 19.53)" fill="#2e7d5b"/><ellipse cx="44.47" cy="26.83" rx="1.9" ry="3.4" transform="rotate(427.5 44.47 26.83)" fill="#2e7d5b"/></svg>
