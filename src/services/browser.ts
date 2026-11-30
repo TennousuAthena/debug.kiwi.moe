@@ -66,6 +66,17 @@ async function osFromClientHints(): Promise<{ name: string; version?: string } |
   }
 }
 
+/** Unbranded Chromium sends a Chrome UA string; only its brand hints tell the two apart. */
+function isUnbrandedChromium(): boolean {
+  const brands = (
+    navigator as Navigator & { userAgentData?: { brands?: Array<{ brand: string }> } }
+  ).userAgentData?.brands
+  if (!brands?.length) return false
+  return (
+    brands.some((b) => b.brand === 'Chromium') && !brands.some((b) => b.brand === 'Google Chrome')
+  )
+}
+
 /** OS + browser labels via ua-parser-js, with the OS version from Client Hints when available. */
 async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
   const result = new UAParser(navigator.userAgent).getResult()
@@ -74,7 +85,9 @@ async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
   const os = hinted
     ? formatNameVersion(hinted.name, hinted.version)
     : formatNameVersion(result.os.name === 'Mac OS' ? 'macOS' : result.os.name, result.os.version)
-  const brave = await applyBraveOverride(result.browser.name, result.browser.major)
+  const parsedName =
+    result.browser.name === 'Chrome' && isUnbrandedChromium() ? 'Chromium' : result.browser.name
+  const brave = await applyBraveOverride(parsedName, result.browser.major)
   const browser = formatNameVersion(brave.name, brave.major)
 
   return { os, browser }
