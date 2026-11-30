@@ -28,7 +28,7 @@ function yn(v: boolean) {
 
 export function formatDiagnosticsReport(): string {
   const lines: string[] = [
-    'Kiwi 网络诊断报告',
+    'Kiwi Debug 诊断报告',
     `时间: ${new Date().toLocaleString()}`,
     `页面: ${typeof location !== 'undefined' ? location.href : 'debug.kiwi.moe'}`,
     '',

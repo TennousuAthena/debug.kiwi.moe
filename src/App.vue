@@ -226,7 +226,7 @@ async function captureScreenshot() {
 <template>
   <div ref="pageRef" class="page">
     <header class="hero">
-      <h1>Kiwi 网络诊断与调试</h1>
+      <h1>Kiwi Debug</h1>
       <div class="hero__actions no-capture">
         <button
           class="btn btn--icon"
