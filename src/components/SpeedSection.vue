@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { Gauge } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
@@ -46,7 +47,7 @@ onMounted(() => run(DEFAULT_BYTES))
 </script>
 
 <template>
-  <Panel title="网络速度测试" tip-key="speed">
+  <Panel :icon="Gauge" title="网络速度测试" tip-key="speed">
     <div class="speed">
       <p class="speed__meter" :data-state="loading ? 'loading' : sample?.status">
         <template v-if="loading">测速中…</template>

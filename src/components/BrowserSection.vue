@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { CircleInfo } from 'reicon-vue'
+import { CircleInfo, Monitor3 } from 'reicon-vue'
 import Panel from './Panel.vue'
 import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
@@ -157,7 +157,7 @@ function isCapabilityValue(text: string): boolean {
 </script>
 
 <template>
-  <Panel title="浏览器相关信息">
+  <Panel :icon="Monitor3" title="浏览器相关信息">
     <template #action>
       <button
         class="btn btn--icon btn--reveal"

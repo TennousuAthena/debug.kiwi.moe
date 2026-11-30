@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { CircleInfo } from 'reicon-vue'
+import { CircleInfo, Hierarchy } from 'reicon-vue'
 import Panel from './Panel.vue'
 import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
@@ -67,7 +67,7 @@ watch(
 </script>
 
 <template>
-  <Panel title="DNS 出口查询" tip-key="dns">
+  <Panel :icon="Hierarchy" title="DNS 出口查询" tip-key="dns">
     <template #action>
       <button
         class="btn btn--icon btn--reveal"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { Link8 } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchDomainProbes } from '../services/connectivity'
@@ -23,7 +24,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Panel title="域名连接测试" tip-key="domainTest">
+  <Panel :icon="Link8" title="域名连接测试" tip-key="domainTest">
     <div v-if="loading" class="domain-grid">
       <div v-for="n in 8" :key="n" class="skeleton-row domain-skel" />
     </div>

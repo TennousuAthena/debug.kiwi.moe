@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { CircleInfo } from 'reicon-vue'
+import { CircleInfo, Global } from 'reicon-vue'
 import Panel from './Panel.vue'
 import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
@@ -62,7 +62,7 @@ watch(showDetail, (open) => {
 </script>
 
 <template>
-  <Panel title="IP 相关信息" tip-key="ip">
+  <Panel :icon="Global" title="IP 相关信息" tip-key="ip">
     <template #action>
       <button
         class="btn btn--icon btn--reveal"

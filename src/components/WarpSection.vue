@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { Cloud3 } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchWarpInfo } from '../services/cloudflare'
@@ -27,7 +28,7 @@ function yn(v: boolean) {
 </script>
 
 <template>
-  <Panel title="Cloudflare Warp" tip-key="warp">
+  <Panel :icon="Cloud3" title="Cloudflare Warp" tip-key="warp">
     <div v-if="loading" class="skeleton-row" />
     <p v-else-if="error" class="fail-text">{{ error }}</p>
     <ul v-else-if="info" class="kv-list">

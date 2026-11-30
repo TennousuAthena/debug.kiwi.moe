@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { Routing5 } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchPopProbes } from '../services/pop'
@@ -23,7 +24,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Panel title="Cloudflare POP / CDN 延迟" tip-key="pop">
+  <Panel :icon="Routing5" title="Cloudflare POP / CDN 延迟" tip-key="pop">
     <div v-if="loading" class="skeleton-list">
       <div class="skeleton-row" /><div class="skeleton-row" />
     </div>

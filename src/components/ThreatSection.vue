@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ShieldSecurity } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchThreatScore } from '../services/cloudflare'
@@ -15,7 +16,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Panel title="Cloudflare IP Threat Score" tip-key="threat">
+  <Panel :icon="ShieldSecurity" title="Cloudflare IP Threat Score" tip-key="threat">
     <div v-if="info.status === 'loading'" class="skeleton-row" />
     <ul v-else class="kv-list">
       <li class="kv-row">
