@@ -202,14 +202,14 @@ a:focus-visible {
 .tip-bubble {
   position: fixed;
   z-index: 80;
-  max-width: 320px;
+  width: max-content;
+  max-width: min(320px, 100vw - 16px);
   padding: 8px 12px;
   border-radius: 8px;
   background: var(--ink);
   color: var(--bg0);
   font-size: 14px;
   line-height: 20px;
-  transform: translate(-50%, calc(-100% - 8px));
   pointer-events: none;
 }
 
@@ -470,6 +470,12 @@ a:focus-visible {
   border-radius: 32px;
   background: var(--bg0);
   overflow-y: auto;
+}
+
+:root[data-theme='dark'] .modal {
+  --bg0: #1c1c1c;
+  --fill: #2c2c2c;
+  --line: #3c3c3c;
 }
 
 .modal--wide {

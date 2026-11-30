@@ -137,7 +137,9 @@ async function captureScreenshot() {
   })
 
   // Clone at viewport origin to avoid margin:auto / transform offset bugs in html-to-image.
-  const width = Math.max(1, source.scrollWidth)
+  // The page's side margins come from centring, so the clone gets them as padding instead.
+  const sidePad = 48
+  const width = Math.max(1, source.scrollWidth) + sidePad * 2
   const height = Math.max(1, source.scrollHeight)
   const clone = source.cloneNode(true) as HTMLElement
   clone.classList.add('is-capturing', 'no-capture-host')
@@ -156,6 +158,8 @@ async function captureScreenshot() {
     right: 'auto',
     bottom: 'auto',
     margin: '0',
+    paddingLeft: `${sidePad}px`,
+    paddingRight: `${sidePad}px`,
     width: `${width}px`,
     height: `${height}px`,
     transform: 'none',

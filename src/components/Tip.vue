@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { tips, type TipKey } from '../data/tips'
 
 const props = withDefaults(
@@ -19,6 +19,8 @@ defineOptions({ inheritAttrs: false })
 
 const visible = ref(false)
 const coords = ref({ x: 0, y: 0 })
+const bubble = ref<HTMLElement | null>(null)
+const EDGE = 8
 let timer: number | null = null
 
 const text = computed(() => {
@@ -36,13 +38,18 @@ function clearTimer() {
 
 function showFrom(el: HTMLElement) {
   clearTimer()
-  timer = window.setTimeout(() => {
+  timer = window.setTimeout(async () => {
     const rect = el.getBoundingClientRect()
-    coords.value = {
-      x: rect.left + rect.width / 2,
-      y: rect.top,
-    }
+    coords.value = { x: EDGE, y: EDGE }
     visible.value = true
+    await nextTick()
+    const box = bubble.value?.getBoundingClientRect()
+    if (!box) return
+    // Keep the bubble inside the viewport; flip below the target when there is no room above.
+    const maxX = Math.max(EDGE, window.innerWidth - box.width - EDGE)
+    const x = Math.min(Math.max(rect.left + rect.width / 2 - box.width / 2, EDGE), maxX)
+    const above = rect.top - box.height - EDGE
+    coords.value = { x, y: above >= EDGE ? above : rect.bottom + EDGE }
   }, props.delayMs)
 }
 
@@ -72,6 +79,7 @@ onBeforeUnmount(clearTimer)
   <Teleport to="body">
     <div
       v-if="visible && text"
+      ref="bubble"
       class="tip-bubble"
       role="tooltip"
       :style="{ left: `${coords.x}px`, top: `${coords.y}px` }"
