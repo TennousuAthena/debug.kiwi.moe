@@ -127,7 +127,7 @@ watch(
   >
     <p v-if="loading" class="muted">检测中…</p>
     <p v-else-if="!hasAny" class="fail-text">未检测到 DNS 出口信息</p>
-    <div v-else class="stun-table-wrap">
+    <div v-else class="stun-table-wrap" tabindex="0">
       <table class="stun-table dns-detail-table">
         <thead>
           <tr>

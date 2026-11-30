@@ -147,7 +147,7 @@ watch(showDetail, (open) => {
       <h4>
         <Tip tip-key="webrtcIp">WebRTC (UDP) IP 查询</Tip>
       </h4>
-      <div class="stun-table-wrap">
+      <div class="stun-table-wrap" tabindex="0">
         <table class="stun-table dns-detail-table">
           <thead>
             <tr>
