@@ -6,29 +6,25 @@ import Tip from './Tip.vue'
 import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
 import { diagnostics } from '../composables/diagnostics'
 import type { SpeedSample } from '../types'
-import { faviconUrl } from '../utils/favicon'
 
 const sample = ref<SpeedSample | null>(null)
 const loading = ref(true)
 let inflight = false
 
-const externalTests: Array<{ name: string; href: string; icon?: string }> = [
-  { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/' },
-  { name: 'fast.com', href: 'https://fast.com/' },
-  { name: 'Speedtest.net', href: 'https://www.speedtest.net/' },
-  { name: 'Speedtest.cn', href: 'https://www.speedtest.cn/' },
-  { name: 'Google Fiber', href: 'https://fiber.google.com/speedtest/' },
-  { name: '中科大测速', href: 'https://test.ustc.edu.cn/' },
+// Icons are bundled under public/speed-icons so the page never asks a third party for them.
+const externalTests: Array<{ name: string; href: string; icon: string }> = [
+  { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/', icon: 'cloudflare' },
+  { name: 'fast.com', href: 'https://fast.com/', icon: 'fast' },
+  { name: 'Speedtest.net', href: 'https://www.speedtest.net/', icon: 'speedtest-net' },
+  { name: 'Speedtest.cn', href: 'https://www.speedtest.cn/', icon: 'speedtest-cn' },
+  { name: 'Google Fiber', href: 'https://fiber.google.com/speedtest/', icon: 'google-fiber' },
+  { name: '中科大测速', href: 'https://test.ustc.edu.cn/', icon: 'ustc' },
   {
     name: '花瓣测速',
     href: 'https://hoas.drcn.agconnect.link/892ab8e8f7f7a8c8e78950e5bff56328a1942e2c2d2e567a77bcc6e5b9ce145d',
-    icon: 'https://contentcenter-drcn.dbankcdn.cn/img/pub_1/ScenarizedDist_Resource_100_1/80/v3/F5FRJ1uvRxaFhKhDyrjJ-g/9Ix05GrWTwaT0iQ2SGBkzw.webp/source.png',
+    icon: 'huaban',
   },
 ]
-
-function linkIcon(item: { href: string; icon?: string }) {
-  return item.icon || faviconUrl(item.href)
-}
 
 function hideBrokenFavicon(event: Event) {
   const img = event.target as HTMLImageElement
@@ -101,13 +97,12 @@ onMounted(() => run(DEFAULT_BYTES))
         >
           <img
             class="speed-links__icon"
-            :src="linkIcon(item)"
+            :src="`/speed-icons/${item.icon}.png`"
             alt=""
             width="16"
             height="16"
             loading="lazy"
             decoding="async"
-            referrerpolicy="no-referrer"
             @error="hideBrokenFavicon"
           >
           {{ item.name }}
