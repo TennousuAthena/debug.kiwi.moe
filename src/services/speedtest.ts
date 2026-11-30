@@ -34,13 +34,24 @@ export async function runSpeedSample(bytes = DEFAULT_BYTES): Promise<SpeedSample
         durationMs: Math.round(performance.now() - started),
       }
     }
-    const buf = await res.arrayBuffer()
+    // Count bytes as they arrive instead of holding the whole body in memory.
+    let received = 0
+    const reader = res.body?.getReader()
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        received += value.byteLength
+      }
+    } else {
+      received = (await res.arrayBuffer()).byteLength
+    }
     const durationMs = performance.now() - started
-    const mbps = (buf.byteLength * 8) / (durationMs / 1000) / 1_000_000
+    const mbps = (received * 8) / (durationMs / 1000) / 1_000_000
     return {
       mbps: Number(mbps.toFixed(2)),
       status: 'ok',
-      bytes: buf.byteLength,
+      bytes: received,
       requestedBytes,
       durationMs: Math.round(durationMs),
     }

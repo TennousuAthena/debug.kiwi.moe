@@ -142,18 +142,33 @@ type NeteaseInfo = {
   clientIp: string
 }
 
+/** Only NetEase's one-shot nstool probe hosts may be loaded as a script. */
+function nstoolInfoUrl(probe: string): string | null {
+  try {
+    const url = new URL(probe)
+    if (url.protocol !== 'https:') return null
+    if (!/^only-[a-z0-9-]+\.nstool\.(netease|tx163)\.com$/.test(url.hostname)) return null
+    return `https://${url.hostname}/info.js`
+  } catch {
+    return null
+  }
+}
+
 /**
- * Load NetEase info.js in a sandboxed iframe so:
- * 1) the visitor's recursive resolver queries the only-* hostname (true DNS egress)
- * 2) GBK charset is honored by the browser (no Worker UTF-8 mojibake)
+ * Load NetEase info.js in an iframe so the visitor's recursive resolver queries
+ * the only-* hostname (true DNS egress) and the browser honours the GBK charset.
+ * The iframe is sandboxed without allow-same-origin: the third-party script runs
+ * in an opaque origin, cannot reach this page, and only hands back the fields
+ * below through postMessage.
  */
 function loadNeteaseInfoJs(probeBase: string): Promise<NeteaseInfo | null> {
-  const base = probeBase.replace(/\/?$/, '/')
-  const infoUrl = `${base}info.js`
+  const infoUrl = nstoolInfoUrl(probeBase)
+  if (!infoUrl) return Promise.resolve(null)
 
   return new Promise((resolve) => {
+    const token = randomToken(16)
     const iframe = document.createElement('iframe')
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+    iframe.setAttribute('sandbox', 'allow-scripts')
     iframe.setAttribute('aria-hidden', 'true')
     iframe.tabIndex = -1
     iframe.style.cssText =
@@ -164,56 +179,41 @@ function loadNeteaseInfoJs(probeBase: string): Promise<NeteaseInfo | null> {
       if (settled) return
       settled = true
       window.clearTimeout(timer)
+      window.removeEventListener('message', onMessage)
       iframe.remove()
       resolve(value)
     }
 
-    const timer = window.setTimeout(() => finish(null), 10000)
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 200) : '')
 
-    try {
-      document.body.appendChild(iframe)
-      const doc = iframe.contentDocument
-      const win = iframe.contentWindow
-      if (!doc || !win) {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow) return
+      const data = event.data as Record<string, unknown> | null
+      if (!data || data.token !== token) return
+      const dns = text(data.dns)
+      if (!dns) {
         finish(null)
         return
       }
-
-      doc.open()
-      doc.write('<!doctype html><html><head></head><body></body></html>')
-      doc.close()
-
-      const script = doc.createElement('script')
-      script.charset = 'gbk'
-      script.src = infoUrl
-      script.onload = () => {
-        try {
-          const w = win as Window & Record<string, unknown>
-          const dns = String(w.dns || '').trim()
-          if (!dns) {
-            finish(null)
-            return
-          }
-          const province = String(w.dns_province || '').trim()
-          const city = String(w.dns_city || '').trim()
-          const isp = String(w.dns_isp || '').trim()
-          finish({
-            dns,
-            province,
-            city,
-            isp,
-            geo: [province, city, isp].filter(Boolean).join(' ') || '未知位置',
-            clientIp: String(w.ip || '').trim(),
-          })
-        } catch {
-          finish(null)
-        }
-      }
-      script.onerror = () => finish(null)
-      doc.head.appendChild(script)
-    } catch {
-      finish(null)
+      const province = text(data.province)
+      const city = text(data.city)
+      const isp = text(data.isp)
+      finish({
+        dns,
+        province,
+        city,
+        isp,
+        geo: [province, city, isp].filter(Boolean).join(' ') || '未知位置',
+        clientIp: text(data.ip),
+      })
     }
+
+    const timer = window.setTimeout(() => finish(null), 10000)
+    window.addEventListener('message', onMessage)
+
+    const report = `function send(ok){parent.postMessage(ok?{token:'${token}',dns:window.dns,province:window.dns_province,city:window.dns_city,isp:window.dns_isp,ip:window.ip}:{token:'${token}'},'*')}`
+    iframe.srcdoc = `<!doctype html><script>${report}</` + `script><script charset="gbk" src="${infoUrl}" onload="send(true)" onerror="send(false)"></` + 'script>'
+    document.body.appendChild(iframe)
   })
 }
 

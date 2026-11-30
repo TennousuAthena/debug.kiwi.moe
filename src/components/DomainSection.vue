@@ -5,11 +5,15 @@ import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { fetchDomainProbes } from '../services/connectivity'
 import { diagnostics } from '../composables/diagnostics'
-import { faviconUrl } from '../utils/favicon'
 import type { DomainProbe } from '../types'
 
 const rows = ref<DomainProbe[]>([])
 const loading = ref(true)
+
+// Icons are bundled under public/site-icons so showing them costs no Function call.
+function siteIcon(url: string) {
+  return `/site-icons/${new URL(url).hostname}.png`
+}
 
 function hideBrokenFavicon(event: Event) {
   const img = event.target as HTMLImageElement
@@ -38,7 +42,7 @@ onMounted(async () => {
         <span class="domain-chip__name">
           <img
             class="domain-chip__favicon"
-            :src="faviconUrl(row.url)"
+            :src="siteIcon(row.url)"
             alt=""
             width="16"
             height="16"

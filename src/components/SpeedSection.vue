@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { Gauge } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
@@ -8,7 +8,8 @@ import { diagnostics } from '../composables/diagnostics'
 import type { SpeedSample } from '../types'
 
 const sample = ref<SpeedSample | null>(null)
-const loading = ref(true)
+// Runs only when the visitor asks for it: a sample costs 2 MB of their data.
+const loading = ref(false)
 let inflight = false
 
 // Icons are bundled under public/speed-icons so the page never asks a third party for them.
@@ -49,14 +50,12 @@ async function run(bytes = DEFAULT_BYTES) {
     inflight = false
   }
 }
-
-onMounted(() => run(DEFAULT_BYTES))
 </script>
 
 <template>
   <Panel :icon="Gauge" title="网络速度测试" tip-key="speed">
     <div class="speed">
-      <p class="speed__meter" :data-state="loading ? 'loading' : sample?.status">
+      <p v-if="loading || sample" class="speed__meter" :data-state="loading ? 'loading' : sample?.status">
         <template v-if="loading">测速中…</template>
         <template v-else-if="sample?.status === 'ok'">
           <strong class="accent">{{ sample.mbps }}</strong>
@@ -76,7 +75,7 @@ onMounted(() => run(DEFAULT_BYTES))
       </ul>
       <div class="speed__actions">
         <button class="btn btn--primary" type="button" :disabled="loading" @click="run(DEFAULT_BYTES)">
-          重新测速
+          {{ sample ? '重新测速' : '开始测速' }}
         </button>
         <button
           class="btn btn--reveal"

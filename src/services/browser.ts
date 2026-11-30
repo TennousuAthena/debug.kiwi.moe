@@ -36,13 +36,44 @@ async function applyBraveOverride(
   return { name: name || 'Unknown', major }
 }
 
-/** OS + browser labels via ua-parser-js (UA + Client Hints when available). */
-async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
-  const parser = new UAParser(navigator.userAgent)
-  // withClientHints() is sync without CH support; Promise when Chromium CH is available
-  const result = await Promise.resolve(parser.getResult().withClientHints())
+/**
+ * The UA string freezes the OS version (macOS 10.15.7, Windows 10), so ask
+ * Client Hints for the real one where the browser offers them.
+ */
+async function osFromClientHints(): Promise<{ name: string; version?: string } | null> {
+  const uaData = (
+    navigator as Navigator & {
+      userAgentData?: {
+        getHighEntropyValues?: (
+          hints: string[],
+        ) => Promise<{ platform?: string; platformVersion?: string }>
+      }
+    }
+  ).userAgentData
+  if (typeof uaData?.getHighEntropyValues !== 'function') return null
+  try {
+    const { platform, platformVersion } = await uaData.getHighEntropyValues(['platformVersion'])
+    if (!platform || !platformVersion) return null
+    if (platform === 'Windows') {
+      // Windows 11 reports platformVersion 13 and above; Windows 10 reports 1 to 10.
+      const major = Number(platformVersion.split('.')[0])
+      if (!Number.isFinite(major) || major < 1) return null
+      return { name: 'Windows', version: major >= 13 ? '11' : '10' }
+    }
+    return { name: platform, version: platformVersion.replace(/_/g, '.').replace(/(\.0)+$/, '') }
+  } catch {
+    return null
+  }
+}
 
-  const os = formatNameVersion(result.os.name, result.os.version)
+/** OS + browser labels via ua-parser-js, with the OS version from Client Hints when available. */
+async function detectOsAndBrowser(): Promise<{ os: string; browser: string }> {
+  const result = new UAParser(navigator.userAgent).getResult()
+  const hinted = await osFromClientHints()
+
+  const os = hinted
+    ? formatNameVersion(hinted.name, hinted.version)
+    : formatNameVersion(result.os.name === 'Mac OS' ? 'macOS' : result.os.name, result.os.version)
   const brave = await applyBraveOverride(result.browser.name, result.browser.major)
   const browser = formatNameVersion(brave.name, brave.major)
 

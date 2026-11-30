@@ -36,8 +36,9 @@ function probeViaImage(url: string): Promise<{ ok: boolean; rtt: number }> {
 async function probeViaFetch(url: string): Promise<{ ok: boolean; rtt: number }> {
   const started = performance.now()
   try {
+    // HEAD is enough to time the connection and avoids downloading the page.
     await fetch(url, {
-      method: 'GET',
+      method: 'HEAD',
       mode: 'no-cors',
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
