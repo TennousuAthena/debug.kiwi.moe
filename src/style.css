@@ -464,6 +464,19 @@ a:focus-visible {
   font-size: 14px;
 }
 
+.speed-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speed-links__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
 /* ---------- Toast & modal ---------- */
 
 .toast {

@@ -6,12 +6,13 @@ import Tip from './Tip.vue'
 import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
 import { diagnostics } from '../composables/diagnostics'
 import type { SpeedSample } from '../types'
+import { faviconUrl } from '../utils/favicon'
 
 const sample = ref<SpeedSample | null>(null)
 const loading = ref(true)
 let inflight = false
 
-const externalTests: Array<{ name: string; href: string }> = [
+const externalTests: Array<{ name: string; href: string; icon?: string }> = [
   { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/' },
   { name: 'fast.com', href: 'https://fast.com/' },
   { name: 'Speedtest.net', href: 'https://www.speedtest.net/' },
@@ -21,8 +22,18 @@ const externalTests: Array<{ name: string; href: string }> = [
   {
     name: '花瓣测速',
     href: 'https://hoas.drcn.agconnect.link/892ab8e8f7f7a8c8e78950e5bff56328a1942e2c2d2e567a77bcc6e5b9ce145d',
+    icon: 'https://contentcenter-drcn.dbankcdn.cn/img/pub_1/ScenarizedDist_Resource_100_1/80/v3/F5FRJ1uvRxaFhKhDyrjJ-g/9Ix05GrWTwaT0iQ2SGBkzw.webp/source.png',
   },
 ]
+
+function linkIcon(item: { href: string; icon?: string }) {
+  return item.icon || faviconUrl(item.href)
+}
+
+function hideBrokenFavicon(event: Event) {
+  const img = event.target as HTMLImageElement
+  img.hidden = true
+}
 
 function formatSampleSize(bytes: number): string {
   const mib = bytes / (1024 * 1024)
@@ -88,6 +99,16 @@ onMounted(() => run(DEFAULT_BYTES))
           target="_blank"
           rel="noopener noreferrer"
         >
+          <img
+            class="speed-links__icon"
+            :src="linkIcon(item)"
+            alt=""
+            width="16"
+            height="16"
+            loading="lazy"
+            decoding="async"
+            @error="hideBrokenFavicon"
+          >
           {{ item.name }}
         </a>
       </nav>
