@@ -23,6 +23,10 @@ onMounted(async () => {
         <strong v-if="info.status === 'ok'" class="accent">{{ info.score }}</strong>
         <span v-else class="fail-text">获取失败</span>
       </li>
+      <li v-if="info.message" class="kv-row">
+        <span class="label">备注</span>
+        <span class="muted">{{ info.message }}</span>
+      </li>
     </ul>
   </Panel>
 </template>
