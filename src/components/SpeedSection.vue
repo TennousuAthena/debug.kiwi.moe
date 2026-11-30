@@ -107,6 +107,7 @@ onMounted(() => run(DEFAULT_BYTES))
             height="16"
             loading="lazy"
             decoding="async"
+            referrerpolicy="no-referrer"
             @error="hideBrokenFavicon"
           >
           {{ item.name }}
