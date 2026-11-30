@@ -102,7 +102,9 @@ async function fromMyIpLa(): Promise<IpProviderResult> {
     // Enrich ISP via ip.sb when possible
     let isp = ''
     try {
-      const sb = await fetchJson<{ isp?: string; organization?: string }>('https://api.ip.sb/geoip')
+      const sb = await fetchJson<{ isp?: string; organization?: string }>(
+        `https://api.ip.sb/geoip/${encodeURIComponent(data.ip)}`,
+      )
       isp = sb.organization || sb.isp || ''
       if (isp) {
         // shorten like “3bb”
@@ -144,7 +146,7 @@ async function fromCloudflareProvider(): Promise<IpProviderResult> {
         region?: string
         country?: string
         org?: string
-      }>('https://ipinfo.io/json')
+      }>(`https://ipinfo.io/${encodeURIComponent(t.ip)}/json`)
       detail = formatLocation([
         info.country,
         info.city || info.region,
@@ -158,7 +160,7 @@ async function fromCloudflareProvider(): Promise<IpProviderResult> {
           asn?: number
           asn_organization?: string
           organization?: string
-        }>('https://api.ip.sb/geoip')
+        }>(`https://api.ip.sb/geoip/${encodeURIComponent(t.ip)}`)
         detail = formatLocation([
           sb.country_code,
           sb.city,
