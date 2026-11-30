@@ -10,27 +10,6 @@ import type { DomainProbe } from '../types'
 const rows = ref<DomainProbe[]>([])
 const loading = ref(true)
 
-/** Soft theme anchors: 0ms ok → 1000ms amber → 10000ms+ / fail danger */
-const RTT_OK = [27, 138, 85] as const // #1b8a55
-const RTT_MID = [196, 123, 26] as const // #c47b1a
-const RTT_BAD = [196, 71, 71] as const // #c44747
-
-function lerpChannel(a: number, b: number, t: number): number {
-  return Math.round(a + (b - a) * t)
-}
-
-function lerpRgb(from: readonly [number, number, number], to: readonly [number, number, number], t: number): string {
-  return `rgb(${lerpChannel(from[0], to[0], t)}, ${lerpChannel(from[1], to[1], t)}, ${lerpChannel(from[2], to[2], t)})`
-}
-
-function rttColor(row: DomainProbe): string {
-  if (row.status !== 'ok' || row.rtt == null) return `rgb(${RTT_BAD.join(', ')})`
-  const ms = Math.max(0, row.rtt)
-  if (ms >= 10000) return `rgb(${RTT_BAD.join(', ')})`
-  if (ms <= 1000) return lerpRgb(RTT_OK, RTT_MID, ms / 1000)
-  return lerpRgb(RTT_MID, RTT_BAD, (ms - 1000) / 9000)
-}
-
 function hideBrokenFavicon(event: Event) {
   const img = event.target as HTMLImageElement
   img.hidden = true
@@ -60,8 +39,8 @@ onMounted(async () => {
             class="domain-chip__favicon"
             :src="faviconUrl(row.url)"
             alt=""
-            width="14"
-            height="14"
+            width="16"
+            height="16"
             loading="lazy"
             decoding="async"
             @error="hideBrokenFavicon"
@@ -75,7 +54,7 @@ onMounted(async () => {
           {{ row.region }}
         </Tip>
         <Tip class="domain-chip__rtt" tip-key="rtt">
-          <span :style="{ color: rttColor(row) }">
+          <span :class="{ 'fail-text': row.status !== 'ok' }">
             <template v-if="row.status === 'ok'">{{ row.rtt }}ms</template>
             <template v-else>失败</template>
           </span>

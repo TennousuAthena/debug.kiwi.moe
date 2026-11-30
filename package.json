@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@fingerprintjs/fingerprintjs": "^5.2.0",
+    "@fontsource-variable/geist": "^5.3.0",
     "@mdi/js": "^7.4.47",
     "html-to-image": "^1.11.13",
     "identicon.js": "^2.3.3",
+    "reicon-vue": "^1.1.104",
     "simple-icons": "^16.26.0",
     "ua-parser-js": "^2.0.10",
     "vue": "^3.5.39"

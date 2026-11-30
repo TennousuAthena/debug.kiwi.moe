@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { toPng } from 'html-to-image'
+import { Camera2, Computer, Copy3, Moon3, Sun4 } from 'reicon-vue'
+import UiIcon from './components/UiIcon.vue'
 import IpSection from './components/IpSection.vue'
 import DnsSection from './components/DnsSection.vue'
 import WarpSection from './components/WarpSection.vue'
@@ -22,18 +24,12 @@ const reportPreview = ref('')
 
 const { preference, resolved, meta: themeMeta, cycleTheme } = useTheme()
 
-const confirmMeta = computed(() => ({
-  shot: {
-    title: '导出截图前请确认',
-    body: '截图会包含 IP 地址、地理位置、浏览器指纹与网络探测结果等敏感信息。请注意隐私保护，勿随意分享给不可信对象。',
-    confirm: '保存截图',
-  },
-  copy: {
-    title: '复制诊断信息前请确认',
-    body: '以下预览包含 IP 地址、地理位置、浏览器指纹与网络探测结果等敏感信息。请注意隐私保护，勿粘贴到公开场合。',
-    confirm: '确认复制',
-  },
-}))
+const themeIcon = computed(() => ({ system: Computer, light: Sun4, dark: Moon3 })[preference.value])
+
+const confirmMeta = {
+  shot: { title: '截图包含 IP、位置与浏览器指纹', confirm: '保存截图' },
+  copy: { title: '以下内容包含 IP、位置与浏览器指纹', confirm: '确认复制' },
+}
 
 function showToast(message: string) {
   toast.value = message
@@ -171,7 +167,7 @@ async function captureScreenshot() {
 
   const shotBg =
     getComputedStyle(document.documentElement).getPropertyValue('--bg0').trim() ||
-    (resolved.value === 'dark' ? '#0f1714' : '#f3f7f4')
+    (resolved.value === 'dark' ? '#000000' : '#ffffff')
 
   // Keep canvas under common browser dimension limits (~16384px).
   const maxEdge = 8192
@@ -225,77 +221,39 @@ async function captureScreenshot() {
 
 <template>
   <div ref="pageRef" class="page">
-    <div class="aurora" aria-hidden="true" />
-
     <header class="hero">
-      <div class="hero__top">
-        <div class="hero__titles">
-          <p class="brand">debug.kiwi.moe</p>
-          <h1>Kiwi 网络诊断与调试</h1>
-        </div>
-        <div class="hero__actions no-capture">
-          <button
-            class="btn btn--icon"
-            type="button"
-            :title="themeMeta.title"
-            :aria-label="themeMeta.title"
-            @click="cycleTheme"
-          >
-            <!-- system: half sun / half moon (follow OS) -->
-            <svg v-if="preference === 'system'" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M10.8 4.15A8.5 8.5 0 0 0 4.2 12a8.5 8.5 0 0 0 6.6 7.85 10 10 0 0 1-1.7.15C4.6 20 1 16.4 1 12S4.6 4 9.1 4c.6 0 1.15.05 1.7.15zM12 7a5 5 0 0 1 0 10V7zm7.5 4.25H22v1.5h-2.5v-1.5zm-1.22-5.07 1.77-1.77 1.06 1.06-1.77 1.77-1.06-1.06zm0 11.64 1.06-1.06 1.77 1.77-1.06 1.06-1.77-1.77zM12.75 2H14.25v3.5h-1.5V2zm0 16.5H14.25V22h-1.5v-3.5z"
-              />
-            </svg>
-            <!-- light: sun -->
-            <svg v-else-if="preference === 'light'" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5h1.5v3.5H12V2zm0 16.5h1.5V22H12v-3.5zM2 12h3.5v1.5H2V12zm16.5 0H22v1.5h-3.5V12zM4.93 4.93l2.47 2.47-1.06 1.06L3.87 6l1.06-1.07zm12.73 12.73 2.47 2.47-1.06 1.06-2.47-2.47 1.06-1.06zM19.07 4.93 20.13 6l-2.47 2.47-1.06-1.06 2.47-2.48zM6.34 17.66l1.06 1.06-2.47 2.47L3.87 20.13l2.47-2.47z"
-              />
-            </svg>
-            <!-- dark: moon -->
-            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M12.1 2a9.9 9.9 0 0 0-1.1.06 10 10 0 1 0 10.94 10.94A9.99 9.99 0 0 1 12.1 2zm0 18a8 8 0 0 1-7.87-9.55A9.97 9.97 0 0 0 14.65 19.9 8 8 0 0 1 12.1 20z"
-              />
-            </svg>
-          </button>
-          <button
-            class="btn btn--icon"
-            type="button"
-            title="一键截图"
-            aria-label="一键截图"
-            :disabled="busy !== null"
-            @click="openConfirm('shot')"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2.2A2.8 2.8 0 1 0 12 10a2.8 2.8 0 0 0 0 5.8z"
-              />
-            </svg>
-          </button>
-          <button
-            class="btn btn--icon"
-            type="button"
-            title="一键复制诊断信息"
-            aria-label="一键复制诊断信息"
-            :disabled="busy !== null"
-            @click="openConfirm('copy')"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M16 1H4a2 2 0 0 0-2 2v12h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"
-              />
-            </svg>
-          </button>
-        </div>
+      <h1>Kiwi 网络诊断与调试</h1>
+      <div class="hero__actions no-capture">
+        <button
+          class="btn btn--icon"
+          type="button"
+          :title="themeMeta.title"
+          :aria-label="themeMeta.title"
+          @click="cycleTheme"
+        >
+          <UiIcon :icon="themeIcon" />
+        </button>
+        <button
+          class="btn btn--icon"
+          type="button"
+          title="一键截图"
+          aria-label="一键截图"
+          :disabled="busy !== null"
+          @click="openConfirm('shot')"
+        >
+          <UiIcon :icon="Camera2" />
+        </button>
+        <button
+          class="btn btn--icon"
+          type="button"
+          title="一键复制诊断信息"
+          aria-label="一键复制诊断信息"
+          :disabled="busy !== null"
+          @click="openConfirm('copy')"
+        >
+          <UiIcon :icon="Copy3" />
+        </button>
       </div>
-      <p class="hero__tag">IP · DNS 出口 · 浏览器与连通性，一次看清当前网络状态</p>
     </header>
 
     <main class="stack">
@@ -336,7 +294,6 @@ async function captureScreenshot() {
         aria-labelledby="privacy-title"
       >
         <h3 id="privacy-title">{{ confirmMeta[confirmAction].title }}</h3>
-        <p>{{ confirmMeta[confirmAction].body }}</p>
         <textarea
           v-if="confirmAction === 'copy'"
           ref="previewRef"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { CircleInfo } from 'reicon-vue'
 import Panel from './Panel.vue'
+import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
 import CapabilityStatus from './CapabilityStatus.vue'
@@ -158,18 +160,13 @@ function isCapabilityValue(text: string): boolean {
   <Panel title="浏览器相关信息">
     <template #action>
       <button
-        class="btn btn--icon"
+        class="btn btn--icon btn--reveal"
         type="button"
         title="更多浏览器信息"
         aria-label="更多浏览器信息"
         @click="openDetail"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
-          />
-        </svg>
+        <UiIcon :icon="CircleInfo" />
       </button>
     </template>
 

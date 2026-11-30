@@ -4,14 +4,13 @@ import Panel from './Panel.vue'
 import Tip from './Tip.vue'
 import { DEFAULT_BYTES, LARGE_BYTES, runSpeedSample } from '../services/speedtest'
 import { diagnostics } from '../composables/diagnostics'
-import { faviconUrl } from '../utils/favicon'
 import type { SpeedSample } from '../types'
 
 const sample = ref<SpeedSample | null>(null)
 const loading = ref(true)
 let inflight = false
 
-const externalTests: Array<{ name: string; href: string; icon?: string }> = [
+const externalTests: Array<{ name: string; href: string }> = [
   { name: 'Cloudflare Speed', href: 'https://speed.cloudflare.com/' },
   { name: 'fast.com', href: 'https://fast.com/' },
   { name: 'Speedtest.net', href: 'https://www.speedtest.net/' },
@@ -21,18 +20,8 @@ const externalTests: Array<{ name: string; href: string; icon?: string }> = [
   {
     name: '花瓣测速',
     href: 'https://hoas.drcn.agconnect.link/892ab8e8f7f7a8c8e78950e5bff56328a1942e2c2d2e567a77bcc6e5b9ce145d',
-    icon: 'https://contentcenter-drcn.dbankcdn.cn/img/pub_1/ScenarizedDist_Resource_100_1/80/v3/F5FRJ1uvRxaFhKhDyrjJ-g/9Ix05GrWTwaT0iQ2SGBkzw.webp/source.png',
   },
 ]
-
-function linkIcon(item: { href: string; icon?: string }) {
-  return item.icon || faviconUrl(item.href)
-}
-
-function hideBrokenFavicon(event: Event) {
-  const img = event.target as HTMLImageElement
-  img.hidden = true
-}
 
 function formatSampleSize(bytes: number): string {
   const mib = bytes / (1024 * 1024)
@@ -59,23 +48,30 @@ onMounted(() => run(DEFAULT_BYTES))
 <template>
   <Panel title="网络速度测试" tip-key="speed">
     <div class="speed">
-      <div class="speed__meter" :data-state="loading ? 'loading' : sample?.status">
+      <p class="speed__meter" :data-state="loading ? 'loading' : sample?.status">
         <template v-if="loading">测速中…</template>
         <template v-else-if="sample?.status === 'ok'">
-          <span class="speed__value">{{ sample.mbps }}</span>
-          <Tip class="speed__unit" tip-key="mbps">Mbps</Tip>
+          <strong class="accent">{{ sample.mbps }}</strong>
+          <Tip class="label" tip-key="mbps">Mbps</Tip>
         </template>
-        <template v-else>测速失败</template>
-      </div>
-      <p v-if="!loading && sample?.status === 'ok'" class="muted">
-        下载 {{ formatSampleSize(sample.bytes) }} · 耗时 {{ sample.durationMs }} ms
+        <span v-else class="fail-text">测速失败</span>
       </p>
+      <ul v-if="!loading && sample?.status === 'ok'" class="kv-list">
+        <li class="kv-row">
+          <span class="label">样本</span>
+          <span>{{ formatSampleSize(sample.bytes) }}</span>
+        </li>
+        <li class="kv-row">
+          <span class="label">耗时</span>
+          <span>{{ sample.durationMs }} ms</span>
+        </li>
+      </ul>
       <div class="speed__actions">
-        <button class="btn" type="button" :disabled="loading" @click="run(DEFAULT_BYTES)">
+        <button class="btn btn--primary" type="button" :disabled="loading" @click="run(DEFAULT_BYTES)">
           重新测速
         </button>
         <button
-          class="btn btn--tool"
+          class="btn btn--reveal"
           type="button"
           :disabled="loading"
           @click="run(LARGE_BYTES)"
@@ -83,29 +79,17 @@ onMounted(() => run(DEFAULT_BYTES))
           测速 100MiB
         </button>
       </div>
-      <div class="speed-links">
-        <span class="speed-links__label">更多测速：</span>
+      <nav class="speed-links">
         <a
           v-for="item in externalTests"
           :key="item.href"
-          class="speed-links__item"
           :href="item.href"
           target="_blank"
           rel="noopener noreferrer"
         >
-          <img
-            class="speed-links__icon"
-            :src="linkIcon(item)"
-            alt=""
-            width="14"
-            height="14"
-            loading="lazy"
-            decoding="async"
-            @error="hideBrokenFavicon"
-          >
           {{ item.name }}
         </a>
-      </div>
+      </nav>
     </div>
   </Panel>
 </template>

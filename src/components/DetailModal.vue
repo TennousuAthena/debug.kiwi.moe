@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, watch } from 'vue'
+import { Xmark } from 'reicon-vue'
+import UiIcon from './UiIcon.vue'
 
 const props = defineProps<{
   open: boolean
@@ -51,20 +53,12 @@ onBeforeUnmount(() => bindEsc(false))
     >
       <div class="modal__top">
         <h3>{{ title }}</h3>
-        <button class="btn btn--icon btn--ghost-icon" type="button" aria-label="关闭" @click="emit('close')">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M18.3 5.71 12 12.01l-6.3-6.3-1.4 1.42L10.59 13.4l-6.3 6.3 1.42 1.41L12 14.83l6.29 6.29 1.42-1.41-6.3-6.3 6.3-6.29z"
-            />
-          </svg>
+        <button class="btn btn--icon" type="button" aria-label="关闭" @click="emit('close')">
+          <UiIcon :icon="Xmark" />
         </button>
       </div>
       <div class="modal__content">
         <slot />
-      </div>
-      <div class="modal__actions">
-        <button class="btn" type="button" @click="emit('close')">关闭</button>
       </div>
     </div>
   </div>

@@ -12,13 +12,11 @@ const icon = computed(() => resolveBrandIcon(props.kind, props.label))
 
 <template>
   <span class="brand-with-icon">
-    <svg
-      class="brand-with-icon__svg"
-      :viewBox="icon.viewBox"
-      aria-hidden="true"
-    >
-      <path :d="icon.path" fill="currentColor" />
-    </svg>
+    <span class="icon" aria-hidden="true">
+      <svg :viewBox="icon.viewBox" width="18" height="18">
+        <path :d="icon.path" fill="currentColor" />
+      </svg>
+    </span>
     <span class="brand-with-icon__text">{{ label }}</span>
   </span>
 </template>

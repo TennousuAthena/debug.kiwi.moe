@@ -28,17 +28,16 @@ onMounted(async () => {
       <div class="skeleton-row" /><div class="skeleton-row" />
     </div>
     <div v-else class="pop-grid">
-      <article v-for="item in probes" :key="item.name" class="pop-card" :data-state="item.status">
-        <div class="pop-card__meta">
-          <Tip class="label" :tip-key="labelTip[item.label] || 'pop'">{{ item.label }}</Tip>
+      <ul v-for="item in probes" :key="item.name" class="kv-list" :data-state="item.status">
+        <li class="kv-row">
+          <Tip class="label" :tip-key="labelTip[item.label] || 'pop'">{{ item.name }}</Tip>
           <strong>{{ item.pop }}</strong>
-        </div>
-        <div class="pop-card__meta">
+        </li>
+        <li class="kv-row">
           <Tip class="label" tip-key="rtt">HTTP RTT</Tip>
-          <strong>{{ item.rtt ?? '—' }} ms</strong>
-        </div>
-        <p class="muted">{{ item.name }}</p>
-      </article>
+          <span>{{ item.rtt ?? '—' }} ms</span>
+        </li>
+      </ul>
     </div>
   </Panel>
 </template>

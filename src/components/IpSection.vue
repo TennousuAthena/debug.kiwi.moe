@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { CircleInfo } from 'reicon-vue'
 import Panel from './Panel.vue'
+import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
 import { fetchDualStackIp, fetchIpProviders } from '../services/ip'
@@ -63,26 +65,16 @@ watch(showDetail, (open) => {
   <Panel title="IP 相关信息" tip-key="ip">
     <template #action>
       <button
-        class="btn btn--icon"
+        class="btn btn--icon btn--reveal"
         type="button"
         title="更多 IP 信息"
         aria-label="更多 IP 信息"
         @click="openDetail"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
-          />
-        </svg>
+        <UiIcon :icon="CircleInfo" />
       </button>
     </template>
 
-    <p class="lead">
-      你的
-      <Tip tip-key="ip">IP</Tip>
-      地址为
-    </p>
 
     <div v-if="loading" class="skeleton-list">
       <div class="skeleton-row" /><div class="skeleton-row" />
@@ -113,9 +105,6 @@ watch(showDetail, (open) => {
             <Tip :tip-key="item.family === 'IPv4' ? 'ipv4' : 'ipv6'">
               {{ item.message || '未开启' }}
             </Tip>
-          </span>
-          <span class="loc loc--off">
-            {{ item.family === 'IPv4' ? '当前网络未检测到公网 IPv4' : '当前网络未检测到公网 IPv6' }}
           </span>
         </div>
       </li>

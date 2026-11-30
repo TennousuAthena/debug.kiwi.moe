@@ -15,6 +15,8 @@ const props = withDefaults(
   },
 )
 
+defineOptions({ inheritAttrs: false })
+
 const visible = ref(false)
 const coords = ref({ x: 0, y: 0 })
 let timer: number | null = null
@@ -60,6 +62,7 @@ onBeforeUnmount(clearTimer)
   <component
     :is="as"
     class="tip"
+    v-bind="$attrs"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
   >
