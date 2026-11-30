@@ -46,8 +46,8 @@ function formatLocation(parts: Array<string | undefined | null>): string {
   return parts.filter(Boolean).join(' ')
 }
 
-/** Domestic-style Chinese geo text via IPIP. */
-async function fromIpipNet(): Promise<IpProviderResult> {
+/** Domestic view of the visitor: ip138's echo page, with IPIP as a fallback. */
+async function fromIp138(): Promise<IpProviderResult> {
   const base: IpProviderResult = {
     name: 'iP138.com',
     region: '国内',
@@ -56,22 +56,23 @@ async function fromIpipNet(): Promise<IpProviderResult> {
     detail: '获取失败',
   }
   try {
-    const text = await fetchText('https://myip.ipip.net')
-    // 当前 IP：x.x.x.x  来自于：泰国 曼谷   3bb.co.th
-    const ipMatch = text.match(/(\d{1,3}(?:\.\d{1,3}){3})/)
-    const locMatch = text.match(/来自于：\s*(.+?)\s*$/m) || text.match(/来自于：(.+)/)
-    const ip = ipMatch?.[1] || null
-    let detail = locMatch?.[1]?.replace(/\s+/g, ' ').trim() || '未知位置'
-    // Prefer shorter city-level line like “泰国 曼谷”
-    detail = detail.replace(/\s{2,}/g, ' ')
-    if (!ip) return base
-    return {
-      ...base,
-      status: 'ok',
-      ip,
-      detail,
-      rawSource: 'myip.ipip.net',
+    // The echo page lives on a per-year host, e.g. 2026.ip138.com.
+    const html = await fetchText(`https://${new Date().getFullYear()}.ip138.com/`)
+    const ip = html.match(/<title>[^<]*?([0-9a-f.:]{7,})\s*<\/title>/i)?.[1]
+    if (ip && (isIPv4(ip) || isIPv6(ip))) {
+      const detail = html.match(/来自：\s*([^<]+)/)?.[1]?.replace(/\s+/g, ' ').trim()
+      return { ...base, status: 'ok', ip, detail: detail || '未知位置', rawSource: 'ip138.com' }
     }
+  } catch {
+    // fall through to IPIP
+  }
+  try {
+    // 当前 IP：x.x.x.x  来自于：泰国 曼谷   3bb.co.th
+    const text = await fetchText('https://myip.ipip.net')
+    const ip = text.match(/(\d{1,3}(?:\.\d{1,3}){3})/)?.[1]
+    if (!ip) return base
+    const detail = text.match(/来自于：\s*(.+)/)?.[1]?.replace(/\s+/g, ' ').trim()
+    return { ...base, status: 'ok', ip, detail: detail || '未知位置', rawSource: 'myip.ipip.net' }
   } catch {
     return base
   }
@@ -101,7 +102,9 @@ async function fromMyIpLa(): Promise<IpProviderResult> {
     // Enrich ISP via ip.sb when possible
     let isp = ''
     try {
-      const sb = await fetchJson<{ isp?: string; organization?: string }>('https://api.ip.sb/geoip')
+      const sb = await fetchJson<{ isp?: string; organization?: string }>(
+        `https://api.ip.sb/geoip/${encodeURIComponent(data.ip)}`,
+      )
       isp = sb.organization || sb.isp || ''
       if (isp) {
         // shorten like “3bb”
@@ -143,7 +146,7 @@ async function fromCloudflareProvider(): Promise<IpProviderResult> {
         region?: string
         country?: string
         org?: string
-      }>('https://ipinfo.io/json')
+      }>(`https://ipinfo.io/${encodeURIComponent(t.ip)}/json`)
       detail = formatLocation([
         info.country,
         info.city || info.region,
@@ -157,7 +160,7 @@ async function fromCloudflareProvider(): Promise<IpProviderResult> {
           asn?: number
           asn_organization?: string
           organization?: string
-        }>('https://api.ip.sb/geoip')
+        }>(`https://api.ip.sb/geoip/${encodeURIComponent(t.ip)}`)
         detail = formatLocation([
           sb.country_code,
           sb.city,
@@ -380,23 +383,14 @@ export async function fetchDualStackIp(): Promise<DualStackIp[]> {
   return [ipv4, ipv6]
 }
 
-/** Full multi-provider breakdown for the detail modal. */
-export async function fetchIpProviders(): Promise<IpProviderResult[]> {
-  try {
-    const res = await fetch('/api/ip-providers', {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
-    })
-    if (res.ok) {
-      const data = (await res.json()) as IpProviderResult[]
-      if (Array.isArray(data) && data.length) return data
-    }
-  } catch {
-    // fall through to browser-side fetchers
-  }
-
+/**
+ * Full multi-provider breakdown for the detail modal.
+ * Queried from the browser so every provider sees the visitor's own address;
+ * a server-side lookup would report the server's egress IP instead.
+ */
+export function fetchIpProviders(): Promise<IpProviderResult[]> {
   return Promise.all([
-    fromIpipNet(),
+    fromIp138(),
     fromMyIpLa(),
     fromCloudflareProvider(),
     fromIpInfoProvider(),
