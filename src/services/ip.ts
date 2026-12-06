@@ -320,7 +320,7 @@ const IPV4_ENDPOINTS = [
   'https://api.ipify.org?format=json',
   'https://ipv4.icanhazip.com',
   'https://v4.ident.me',
-  'https://4.ipw.cn',
+  'https://4.wsmdn.top',
 ]
 
 const IPV6_ENDPOINTS = [
@@ -330,7 +330,7 @@ const IPV6_ENDPOINTS = [
   'https://ipv6.icanhazip.com',
   'https://v6.ident.me',
   'https://ipv6.ident.me',
-  'https://6.ipw.cn',
+  'https://6.wsmdn.top',
   'https://api-ipv6.ip.sb/ip',
   // Force IPv6 via literal address (Cloudflare DNS anycast)
   'https://[2606:4700:4700::1111]/cdn-cgi/trace',
