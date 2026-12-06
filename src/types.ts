@@ -7,21 +7,22 @@ export interface IpRecord {
   org?: string
 }
 
+/** One public egress address and the probes that observed it. */
+export interface IpExit {
+  ip: string
+  location: string
+  sources: string[]
+}
+
 export interface DualStackIp {
   family: 'IPv4' | 'IPv6'
   status: LoadState
+  /** Primary egress: the address seen by the most probes. */
   ip: string | null
   location: string
   message: string
-}
-
-export interface IpProviderResult {
-  name: string
-  region: '国内' | '国际'
-  status: LoadState
-  ip: string | null
-  detail: string
-  rawSource?: string
+  /** Every distinct egress address, primary first. */
+  exits: IpExit[]
 }
 
 export interface StunProbeResult {

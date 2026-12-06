@@ -8,6 +8,7 @@
   --ink: #181818;
   --muted: #6a6a6a;
   --accent: #2e7d5b;
+  --danger: #b3403a;
   --on-accent: #ffffff;
   --backdrop: rgba(0, 0, 0, 0.4);
   --font: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'PingFang SC',
@@ -23,6 +24,7 @@
   --ink: #f2f2f2;
   --muted: #a0a0a0;
   --accent: #6dba94;
+  --danger: #e0827c;
   --on-accent: #000000;
   --backdrop: rgba(0, 0, 0, 0.6);
 }
@@ -188,9 +190,6 @@ a:focus-visible {
 .loc,
 .ip-family,
 .stun-label,
-.provider-card__region,
-.provider-card__label,
-.provider-card__detail,
 .domain-chip__region,
 .fp-component__ms,
 .fp-component__caption,
@@ -342,6 +341,17 @@ a:focus-visible {
   min-width: 0;
 }
 
+/* Exits of one family sit closer together than the families themselves. */
+.ip-list {
+  gap: 24px;
+}
+
+.ip-exits {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
 .browser-grid {
   gap: 16px 48px;
 }
@@ -358,6 +368,7 @@ a:focus-visible {
 }
 
 .cap-status,
+.pop-status,
 .brand-with-icon {
   display: inline-flex;
   align-items: center;
@@ -390,11 +401,18 @@ a:focus-visible {
 /* ---------- POP / domains / speed ---------- */
 
 .pop-grid,
-.domain-grid,
-.provider-grid {
+.domain-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 32px 48px;
+}
+
+.pop-status[data-state='ok'] {
+  color: var(--accent);
+}
+
+.pop-status[data-state='fail'] {
+  color: var(--danger);
 }
 
 .pop-grid .kv-row {
@@ -578,20 +596,6 @@ a:focus-visible {
   grid-template-columns: 160px minmax(0, 1fr);
 }
 
-.provider-card {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-width: 0;
-}
-
-.provider-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .stun-table-wrap {
   overflow-x: auto;
 }
@@ -750,15 +754,15 @@ a:focus-visible {
   .detail-list .detail-row {
     grid-template-columns: 112px minmax(0, 1fr);
   }
+
+  .ip-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 380px) {
   .hero h1 {
     white-space: normal;
-  }
-
-  .ip-row {
-    grid-template-columns: 64px minmax(0, 1fr);
   }
 }
 

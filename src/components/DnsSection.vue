@@ -86,7 +86,7 @@ watch(
       <div class="skeleton-row" />
     </div>
 
-    <ul v-else class="kv-list">
+    <ul v-else class="kv-list ip-list">
       <li
         v-for="item in summary"
         :key="item.region"
