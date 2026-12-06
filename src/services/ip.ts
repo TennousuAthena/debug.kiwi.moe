@@ -1,4 +1,4 @@
-import type { DualStackIp, IpProviderResult } from '../types'
+import type { DualStackIp, IpExit, IpProviderResult } from '../types'
 
 function parseCfTrace(text: string): Record<string, string> {
   return Object.fromEntries(
@@ -259,22 +259,40 @@ async function fetchIpFromUrl(url: string, timeoutMs = 7000): Promise<string> {
   return ip
 }
 
-/** Race several endpoints; first valid IP matching `validate` wins. */
-async function raceIp(
-  urls: string[],
-  validate: (ip: string) => boolean,
-  timeoutMs = 7000,
-): Promise<string | null> {
-  if (!urls.length) return null
-  const probes = urls.map(async (url) => {
-    const ip = await fetchIpFromUrl(url, timeoutMs)
-    if (!validate(ip)) throw new Error('family mismatch')
-    return ip
-  })
+/** Canonical form, so the same IPv6 address reported in different notations is one exit. */
+function normalizeIp(ip: string): string {
+  if (!ip.includes(':')) return ip
+  const [head, tail = ''] = ip.toLowerCase().split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const fill = ip.includes('::') ? Math.max(0, 8 - left.length - right.length) : 0
+  const groups = [...left, ...Array<string>(fill).fill('0'), ...right].map(
+    (g) => g.replace(/^0+(?=.)/, ''),
+  )
+  let bestStart = -1
+  let bestLen = 1
+  for (let i = 0; i < groups.length; ) {
+    if (groups[i] !== '0') {
+      i += 1
+      continue
+    }
+    let j = i
+    while (j < groups.length && groups[j] === '0') j += 1
+    if (j - i > bestLen) {
+      bestStart = i
+      bestLen = j - i
+    }
+    i = j
+  }
+  if (bestStart < 0) return groups.join(':')
+  return `${groups.slice(0, bestStart).join(':')}::${groups.slice(bestStart + bestLen).join(':')}`
+}
+
+function probeName(url: string): string {
   try {
-    return await Promise.any(probes)
+    return new URL(url).hostname.replace(/^\[|\]$/g, '')
   } catch {
-    return null
+    return url
   }
 }
 
@@ -336,51 +354,86 @@ const IPV6_ENDPOINTS = [
   'https://[2606:4700:4700::1111]/cdn-cgi/trace',
 ]
 
-/** Compact dual-stack summary for the main IP panel. */
-export async function fetchDualStackIp(): Promise<DualStackIp[]> {
-  const [v4raw, v6raw] = await Promise.all([
-    raceIp(IPV4_ENDPOINTS, isIPv4, 8000),
-    raceIp(IPV6_ENDPOINTS, isIPv6, 8000),
-  ])
+type IpFamily = DualStackIp['family']
 
-  const [v4geo, v6geo] = await Promise.all([
-    v4raw ? lookupGeoForIp(v4raw) : Promise.resolve(''),
-    v6raw ? lookupGeoForIp(v6raw) : Promise.resolve(''),
-  ])
+/**
+ * Dual-stack summary for the main IP panel.
+ * Every probe is kept, not just the fastest: networks with policy routing or
+ * load-balanced uplinks leave through different addresses per destination, so
+ * each distinct address is reported as its own exit. `onUpdate` fires as
+ * probes and geo lookups land.
+ */
+export async function fetchDualStackIp(
+  onUpdate?: (rows: DualStackIp[]) => void,
+): Promise<DualStackIp[]> {
+  const found: Record<IpFamily, Map<string, IpExit>> = { IPv4: new Map(), IPv6: new Map() }
+  const done: Record<IpFamily, boolean> = { IPv4: false, IPv6: false }
+  const geoJobs: Promise<void>[] = []
 
-  const ipv4: DualStackIp = v4raw
-    ? {
-        family: 'IPv4',
-        status: 'ok',
-        ip: v4raw,
-        location: v4geo || '未知位置',
-        message: '',
+  const snapshot = (): DualStackIp[] =>
+    (['IPv4', 'IPv6'] as const).map((family) => {
+      // Stable sort: most-observed address first, ties keep discovery order.
+      const exits = [...found[family].values()]
+        .map((exit) => ({ ...exit, sources: [...exit.sources] }))
+        .sort((x, y) => y.sources.length - x.sources.length)
+      if (exits.length) {
+        return {
+          family,
+          status: 'ok',
+          ip: exits[0].ip,
+          location: exits[0].location,
+          message: '',
+          exits,
+        }
       }
-    : {
-        family: 'IPv4',
-        status: 'fail',
+      return {
+        family,
+        status: done[family] ? 'fail' : 'loading',
         ip: null,
         location: '',
-        message: '未开启',
+        message: done[family] ? '未开启' : '检测中…',
+        exits,
       }
+    })
+  const emit = () => onUpdate?.(snapshot())
 
-  const ipv6: DualStackIp = v6raw
-    ? {
-        family: 'IPv6',
-        status: 'ok',
-        ip: v6raw,
-        location: v6geo || '未知位置',
-        message: '',
-      }
-    : {
-        family: 'IPv6',
-        status: 'fail',
-        ip: null,
-        location: '',
-        message: '未开启',
-      }
+  const probe = async (
+    family: IpFamily,
+    urls: string[],
+    validate: (ip: string) => boolean,
+  ) => {
+    await Promise.allSettled(
+      urls.map(async (url) => {
+        const ip = normalizeIp(await fetchIpFromUrl(url, 8000))
+        if (!validate(ip)) return
+        const source = probeName(url)
+        const known = found[family].get(ip)
+        if (known) {
+          if (!known.sources.includes(source)) known.sources.push(source)
+        } else {
+          const exit: IpExit = { ip, location: '', sources: [source] }
+          found[family].set(ip, exit)
+          geoJobs.push(
+            lookupGeoForIp(ip).then((location) => {
+              exit.location = location
+              emit()
+            }),
+          )
+        }
+        emit()
+      }),
+    )
+    done[family] = true
+    emit()
+  }
 
-  return [ipv4, ipv6]
+  emit()
+  await Promise.all([
+    probe('IPv4', IPV4_ENDPOINTS, isIPv4),
+    probe('IPv6', IPV6_ENDPOINTS, isIPv6),
+  ])
+  await Promise.all(geoJobs)
+  return snapshot()
 }
 
 /**

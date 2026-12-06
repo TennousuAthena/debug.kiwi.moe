@@ -37,8 +37,12 @@ export function formatDiagnosticsReport(): string {
 
   if (diagnostics.ip.length) {
     for (const item of diagnostics.ip) {
-      if (item.status === 'ok' && item.ip) {
-        lines.push(`- ${item.family}\t${item.ip}\t${item.location || '未知位置'}`)
+      if (item.status === 'ok' && item.exits.length) {
+        for (const exit of item.exits) {
+          lines.push(
+            `- ${item.family}\t${exit.ip}\t${exit.location || '未知位置'}\t${exit.sources.join(', ')}`,
+          )
+        }
       } else {
         lines.push(`- ${item.family}\t${item.message || '未开启'}`)
       }

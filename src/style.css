@@ -342,6 +342,17 @@ a:focus-visible {
   min-width: 0;
 }
 
+/* Exits of one family sit closer together than the families themselves. */
+.ip-list {
+  gap: 24px;
+}
+
+.ip-exits {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
 .browser-grid {
   gap: 16px 48px;
 }
@@ -750,15 +761,15 @@ a:focus-visible {
   .detail-list .detail-row {
     grid-template-columns: 112px minmax(0, 1fr);
   }
+
+  .ip-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 380px) {
   .hero h1 {
     white-space: normal;
-  }
-
-  .ip-row {
-    grid-template-columns: 64px minmax(0, 1fr);
   }
 }
 
