@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Routing5 } from 'reicon-vue'
+import { CloseCircle, Routing5, TickCircle } from 'reicon-vue'
 import Panel from './Panel.vue'
 import Tip from './Tip.vue'
+import UiIcon from './UiIcon.vue'
 import { fetchPopProbes } from '../services/pop'
 import { diagnostics } from '../composables/diagnostics'
 import type { PopProbe } from '../types'
@@ -32,7 +33,10 @@ onMounted(async () => {
       <ul v-for="item in probes" :key="item.name" class="kv-list" :data-state="item.status">
         <li class="kv-row">
           <Tip class="label" :tip-key="labelTip[item.label] || 'pop'">{{ item.name }}</Tip>
-          <strong>{{ item.pop }}</strong>
+          <strong class="pop-status" :data-state="item.status">
+            <UiIcon :icon="item.status === 'ok' ? TickCircle : CloseCircle" />
+            {{ item.pop }}
+          </strong>
         </li>
         <li class="kv-row">
           <Tip class="label" tip-key="rtt">HTTP RTT</Tip>

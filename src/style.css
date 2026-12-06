@@ -8,6 +8,7 @@
   --ink: #181818;
   --muted: #6a6a6a;
   --accent: #2e7d5b;
+  --danger: #b3403a;
   --on-accent: #ffffff;
   --backdrop: rgba(0, 0, 0, 0.4);
   --font: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'PingFang SC',
@@ -23,6 +24,7 @@
   --ink: #f2f2f2;
   --muted: #a0a0a0;
   --accent: #6dba94;
+  --danger: #e0827c;
   --on-accent: #000000;
   --backdrop: rgba(0, 0, 0, 0.6);
 }
@@ -369,6 +371,7 @@ a:focus-visible {
 }
 
 .cap-status,
+.pop-status,
 .brand-with-icon {
   display: inline-flex;
   align-items: center;
@@ -406,6 +409,14 @@ a:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 32px 48px;
+}
+
+.pop-status[data-state='ok'] {
+  color: var(--accent);
+}
+
+.pop-status[data-state='fail'] {
+  color: var(--danger);
 }
 
 .pop-grid .kv-row {
