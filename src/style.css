@@ -190,9 +190,6 @@ a:focus-visible {
 .loc,
 .ip-family,
 .stun-label,
-.provider-card__region,
-.provider-card__label,
-.provider-card__detail,
 .domain-chip__region,
 .fp-component__ms,
 .fp-component__caption,
@@ -404,8 +401,7 @@ a:focus-visible {
 /* ---------- POP / domains / speed ---------- */
 
 .pop-grid,
-.domain-grid,
-.provider-grid {
+.domain-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 32px 48px;
@@ -598,20 +594,6 @@ a:focus-visible {
 
 .detail-list .detail-row {
   grid-template-columns: 160px minmax(0, 1fr);
-}
-
-.provider-card {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-width: 0;
-}
-
-.provider-card__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
 }
 
 .stun-table-wrap {

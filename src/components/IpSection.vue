@@ -5,18 +5,16 @@ import Panel from './Panel.vue'
 import UiIcon from './UiIcon.vue'
 import Tip from './Tip.vue'
 import DetailModal from './DetailModal.vue'
-import { fetchDualStackIp, fetchIpProviders } from '../services/ip'
+import { fetchDualStackIp } from '../services/ip'
 import { fetchStunProbes } from '../services/webrtc-ip'
 import { diagnostics } from '../composables/diagnostics'
 import { MODAL_HASH, useHashModal } from '../composables/hashModal'
-import type { DualStackIp, IpProviderResult, StunProbeResult } from '../types'
+import type { DualStackIp, StunProbeResult } from '../types'
 
 const dual = ref<DualStackIp[]>([])
 const exitRows = computed(() => dual.value.flatMap((item) => item.exits))
-const providers = ref<IpProviderResult[]>([])
 const stunRows = ref<StunProbeResult[]>([])
 const loading = ref(true)
-const detailLoading = ref(false)
 const stunLoading = ref(false)
 const error = ref('')
 const { open: showDetail, openModal, closeModal } = useHashModal(MODAL_HASH.ip)
@@ -40,13 +38,7 @@ onMounted(async () => {
 async function loadDetail() {
   if (detailLoaded) return
   detailLoaded = true
-  detailLoading.value = true
   stunLoading.value = true
-  try {
-    providers.value = await fetchIpProviders()
-  } finally {
-    detailLoading.value = false
-  }
   try {
     await fetchStunProbes((rows) => {
       stunRows.value = rows
@@ -151,32 +143,6 @@ watch(showDetail, (open) => {
             </tr>
           </tbody>
         </table>
-      </div>
-    </section>
-
-    <section class="detail-block">
-      <h4>多源 HTTP 查询</h4>
-      <div v-if="detailLoading" class="skeleton-list">
-        <div v-for="n in 4" :key="n" class="skeleton-row" />
-      </div>
-      <div v-else class="provider-grid">
-        <article
-          v-for="item in providers"
-          :key="item.name"
-          class="provider-card"
-          :data-state="item.status"
-        >
-          <div class="provider-card__head">
-            <strong>{{ item.name }}</strong>
-            <span class="provider-card__region">{{ item.region }}</span>
-          </div>
-          <template v-if="item.status === 'ok'">
-            <p class="provider-card__label">IP:</p>
-            <code class="ip">{{ item.ip }}</code>
-            <p class="provider-card__detail">{{ item.detail }}</p>
-          </template>
-          <p v-else class="fail-text">获取失败</p>
-        </article>
       </div>
     </section>
 

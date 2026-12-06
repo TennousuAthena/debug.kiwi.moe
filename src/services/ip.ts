@@ -1,4 +1,4 @@
-import type { DualStackIp, IpExit, IpProviderResult } from '../types'
+import type { DualStackIp, IpExit } from '../types'
 
 function parseCfTrace(text: string): Record<string, string> {
   return Object.fromEntries(
@@ -44,173 +44,6 @@ async function fetchJson<T>(url: string): Promise<T> {
 
 function formatLocation(parts: Array<string | undefined | null>): string {
   return parts.filter(Boolean).join(' ')
-}
-
-/** Domestic view of the visitor: ip138's echo page, with IPIP as a fallback. */
-async function fromIp138(): Promise<IpProviderResult> {
-  const base: IpProviderResult = {
-    name: 'iP138.com',
-    region: '国内',
-    status: 'fail',
-    ip: null,
-    detail: '获取失败',
-  }
-  try {
-    // The echo page lives on a per-year host, e.g. 2026.ip138.com.
-    const html = await fetchText(`https://${new Date().getFullYear()}.ip138.com/`)
-    const ip = html.match(/<title>[^<]*?([0-9a-f.:]{7,})\s*<\/title>/i)?.[1]
-    if (ip && (isIPv4(ip) || isIPv6(ip))) {
-      const detail = html.match(/来自：\s*([^<]+)/)?.[1]?.replace(/\s+/g, ' ').trim()
-      return { ...base, status: 'ok', ip, detail: detail || '未知位置', rawSource: 'ip138.com' }
-    }
-  } catch {
-    // fall through to IPIP
-  }
-  try {
-    // 当前 IP：x.x.x.x  来自于：泰国 曼谷   3bb.co.th
-    const text = await fetchText('https://myip.ipip.net')
-    const ip = text.match(/(\d{1,3}(?:\.\d{1,3}){3})/)?.[1]
-    if (!ip) return base
-    const detail = text.match(/来自于：\s*(.+)/)?.[1]?.replace(/\s+/g, ' ').trim()
-    return { ...base, status: 'ok', ip, detail: detail || '未知位置', rawSource: 'myip.ipip.net' }
-  } catch {
-    return base
-  }
-}
-
-/** Domestic Chinese labels via myip.la. */
-async function fromMyIpLa(): Promise<IpProviderResult> {
-  const base: IpProviderResult = {
-    name: 'IP.cn 查询网',
-    region: '国内',
-    status: 'fail',
-    ip: null,
-    detail: '获取失败',
-  }
-  try {
-    const data = await fetchJson<{
-      ip: string
-      location?: {
-        country_name?: string
-        province?: string
-        city?: string
-      }
-    }>('https://api.myip.la/cn?json')
-    if (!data.ip) return base
-    const loc = data.location
-    const parts = [loc?.country_name, loc?.province, loc?.city].filter(Boolean)
-    // Enrich ISP via ip.sb when possible
-    let isp = ''
-    try {
-      const sb = await fetchJson<{ isp?: string; organization?: string }>(
-        `https://api.ip.sb/geoip/${encodeURIComponent(data.ip)}`,
-      )
-      isp = sb.organization || sb.isp || ''
-      if (isp) {
-        // shorten like “3bb”
-        const short = isp.replace(/Broadband.*/i, '').trim() || isp
-        isp = short.length > 24 ? short.slice(0, 24) : short
-      }
-    } catch {
-      // ignore
-    }
-    return {
-      ...base,
-      status: 'ok',
-      ip: data.ip,
-      detail: formatLocation([...parts, isp || null]),
-      rawSource: 'api.myip.la',
-    }
-  } catch {
-    return base
-  }
-}
-
-async function fromCloudflareProvider(): Promise<IpProviderResult> {
-  const base: IpProviderResult = {
-    name: 'Cloudflare',
-    region: '国际',
-    status: 'fail',
-    ip: null,
-    detail: '获取失败',
-  }
-  try {
-    const text = await fetchText('https://www.cloudflare.com/cdn-cgi/trace')
-    const t = parseCfTrace(text)
-    if (!t.ip) return base
-
-    let detail = t.loc || ''
-    try {
-      const info = await fetchJson<{
-        city?: string
-        region?: string
-        country?: string
-        org?: string
-      }>(`https://ipinfo.io/${encodeURIComponent(t.ip)}/json`)
-      detail = formatLocation([
-        info.country,
-        info.city || info.region,
-        info.org,
-      ])
-    } catch {
-      try {
-        const sb = await fetchJson<{
-          country_code?: string
-          city?: string
-          asn?: number
-          asn_organization?: string
-          organization?: string
-        }>(`https://api.ip.sb/geoip/${encodeURIComponent(t.ip)}`)
-        detail = formatLocation([
-          sb.country_code,
-          sb.city,
-          sb.asn ? `AS${sb.asn}` : null,
-          sb.asn_organization || sb.organization,
-        ])
-      } catch {
-        detail = formatLocation([t.loc, t.colo])
-      }
-    }
-
-    return {
-      ...base,
-      status: 'ok',
-      ip: t.ip,
-      detail,
-      rawSource: 'cloudflare.com/cdn-cgi/trace',
-    }
-  } catch {
-    return base
-  }
-}
-
-async function fromIpInfoProvider(): Promise<IpProviderResult> {
-  const base: IpProviderResult = {
-    name: 'IPinfo.io',
-    region: '国际',
-    status: 'fail',
-    ip: null,
-    detail: '获取失败',
-  }
-  try {
-    const data = await fetchJson<{
-      ip: string
-      city?: string
-      region?: string
-      country?: string
-      org?: string
-    }>('https://ipinfo.io/json')
-    if (!data.ip) return base
-    return {
-      ...base,
-      status: 'ok',
-      ip: data.ip,
-      detail: formatLocation([data.country, data.city || data.region, data.org]),
-      rawSource: 'ipinfo.io',
-    }
-  } catch {
-    return base
-  }
 }
 
 function isIPv4(ip: string): boolean {
@@ -288,12 +121,37 @@ function normalizeIp(ip: string): string {
   return `${groups.slice(0, bestStart).join(':')}::${groups.slice(bestStart + bestLen).join(':')}`
 }
 
-function probeName(url: string): string {
+interface IpProbe {
+  /** Resolves to the visitor's address and the label of the service that reported it. */
+  run: () => Promise<{ ip: string; source: string }>
+}
+
+function urlProbe(url: string): IpProbe {
+  let source = url
   try {
-    return new URL(url).hostname.replace(/^\[|\]$/g, '')
+    source = new URL(url).hostname.replace(/^\[|\]$/g, '')
   } catch {
-    return url
+    // keep the raw URL as the label
   }
+  return { run: async () => ({ ip: await fetchIpFromUrl(url, 8000), source }) }
+}
+
+/** Mainland view: ip138's per-year echo page (address in the title), with IPIP as a fallback. */
+const mainlandProbe: IpProbe = {
+  run: async () => {
+    try {
+      const html = await fetchText(`https://${new Date().getFullYear()}.ip138.com/`)
+      const ip = html.match(/<title>[^<]*?([0-9a-f.:]{7,})\s*<\/title>/i)?.[1]
+      if (ip && (isIPv4(ip) || isIPv6(ip))) return { ip, source: 'ip138.com' }
+    } catch {
+      // fall through to IPIP
+    }
+    // 当前 IP：x.x.x.x  来自于：泰国 曼谷   3bb.co.th
+    const text = await fetchText('https://myip.ipip.net')
+    const ip = text.match(/(\d{1,3}(?:\.\d{1,3}){3})/)?.[1]
+    if (!ip) throw new Error('no ip in response')
+    return { ip, source: 'myip.ipip.net' }
+  },
 }
 
 async function lookupGeoForIp(ip: string): Promise<string> {
@@ -333,25 +191,30 @@ async function lookupGeoForIp(ip: string): Promise<string> {
   return '未知位置'
 }
 
-const IPV4_ENDPOINTS = [
-  'https://api4.ipify.org?format=json',
-  'https://api.ipify.org?format=json',
-  'https://ipv4.icanhazip.com',
-  'https://v4.ident.me',
-  'https://4.wsmdn.top',
-]
-
-const IPV6_ENDPOINTS = [
-  // IPv6-only (or IPv6-preferred) public probes — raced in parallel
-  'https://api6.ipify.org?format=json',
-  'https://api6.ipify.org',
-  'https://ipv6.icanhazip.com',
-  'https://v6.ident.me',
-  'https://ipv6.ident.me',
-  'https://6.wsmdn.top',
-  'https://api-ipv6.ip.sb/ip',
-  // Force IPv6 via literal address (Cloudflare DNS anycast)
-  'https://[2606:4700:4700::1111]/cdn-cgi/trace',
+/**
+ * Echo services queried from the browser, so each one reports the address it
+ * saw the visitor arrive from. The mix of IPv4-only, IPv6-only, dual-stack,
+ * mainland and overseas hosts is what exposes destination-based routing.
+ */
+const IP_PROBES: IpProbe[] = [
+  ...[
+    'https://api4.ipify.org?format=json',
+    'https://api.ipify.org?format=json',
+    'https://ipv4.icanhazip.com',
+    'https://v4.ident.me',
+    'https://4.wsmdn.top',
+    'https://api6.ipify.org?format=json',
+    'https://ipv6.icanhazip.com',
+    'https://v6.ident.me',
+    'https://6.wsmdn.top',
+    'https://api-ipv6.ip.sb/ip',
+    // Force IPv6 via literal address (Cloudflare DNS anycast)
+    'https://[2606:4700:4700::1111]/cdn-cgi/trace',
+    'https://www.cloudflare.com/cdn-cgi/trace',
+    'https://ipinfo.io/json',
+    'https://api.myip.la/cn?json',
+  ].map(urlProbe),
+  mainlandProbe,
 ]
 
 type IpFamily = DualStackIp['family']
@@ -397,57 +260,35 @@ export async function fetchDualStackIp(
     })
   const emit = () => onUpdate?.(snapshot())
 
-  const probe = async (
-    family: IpFamily,
-    urls: string[],
-    validate: (ip: string) => boolean,
-  ) => {
-    await Promise.allSettled(
-      urls.map(async (url) => {
-        const ip = normalizeIp(await fetchIpFromUrl(url, 8000))
-        if (!validate(ip)) return
-        const source = probeName(url)
-        const known = found[family].get(ip)
-        if (known) {
-          if (!known.sources.includes(source)) known.sources.push(source)
-        } else {
-          const exit: IpExit = { ip, location: '', sources: [source] }
-          found[family].set(ip, exit)
-          geoJobs.push(
-            lookupGeoForIp(ip).then((location) => {
-              exit.location = location
-              emit()
-            }),
-          )
-        }
-        emit()
-      }),
-    )
-    done[family] = true
-    emit()
-  }
-
   emit()
-  await Promise.all([
-    probe('IPv4', IPV4_ENDPOINTS, isIPv4),
-    probe('IPv6', IPV6_ENDPOINTS, isIPv6),
-  ])
+  await Promise.allSettled(
+    IP_PROBES.map(async ({ run }) => {
+      const result = await run()
+      const ip = normalizeIp(result.ip)
+      const { source } = result
+      const family: IpFamily | null = isIPv4(ip) ? 'IPv4' : isIPv6(ip) ? 'IPv6' : null
+      if (!family) return
+      const known = found[family].get(ip)
+      if (known) {
+        if (!known.sources.includes(source)) known.sources.push(source)
+      } else {
+        const exit: IpExit = { ip, location: '', sources: [source] }
+        found[family].set(ip, exit)
+        geoJobs.push(
+          lookupGeoForIp(ip).then((location) => {
+            exit.location = location
+            emit()
+          }),
+        )
+      }
+      emit()
+    }),
+  )
+  done.IPv4 = true
+  done.IPv6 = true
+  emit()
   await Promise.all(geoJobs)
   return snapshot()
-}
-
-/**
- * Full multi-provider breakdown for the detail modal.
- * Queried from the browser so every provider sees the visitor's own address;
- * a server-side lookup would report the server's egress IP instead.
- */
-export function fetchIpProviders(): Promise<IpProviderResult[]> {
-  return Promise.all([
-    fromIp138(),
-    fromMyIpLa(),
-    fromCloudflareProvider(),
-    fromIpInfoProvider(),
-  ])
 }
 
 export function detailIpUrl(ip?: string): string {

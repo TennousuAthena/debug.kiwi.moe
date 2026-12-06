@@ -25,15 +25,6 @@ export interface DualStackIp {
   exits: IpExit[]
 }
 
-export interface IpProviderResult {
-  name: string
-  region: '国内' | '国际'
-  status: LoadState
-  ip: string | null
-  detail: string
-  rawSource?: string
-}
-
 export interface StunProbeResult {
   host: string
   label: string
